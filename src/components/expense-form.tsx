@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -90,7 +90,8 @@ export function ExpenseForm({
       setError('Enter an amount greater than 0, e.g. 65 or 12.50');
       return;
     }
-    if (!categoryId) {
+    // The selected category may have been hidden or deleted meanwhile (via "Edit").
+    if (!categoryId || !categories.some((c) => c.id === categoryId)) {
       setError('Choose a category');
       return;
     }
@@ -179,9 +180,22 @@ export function ExpenseForm({
           </View>
 
           {/* Category */}
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.label}>
-            CATEGORY
-          </ThemedText>
+          <View style={styles.labelRow}>
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.labelText}>
+              CATEGORY
+            </ThemedText>
+            {readOnly ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit categories"
+                hitSlop={12}
+                onPress={() => router.push('/categories')}>
+                <ThemedText type="smallBold" style={{ color: theme.tint }}>
+                  Edit
+                </ThemedText>
+              </Pressable>
+            )}
+          </View>
           <View style={styles.categoryGrid}>
             {categories.map((category) => {
               const selected = category.id === categoryId;
@@ -338,6 +352,15 @@ const styles = StyleSheet.create({
   },
   label: {
     marginTop: Spacing.three,
+    letterSpacing: 0.5,
+  },
+  labelRow: {
+    marginTop: Spacing.three,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  labelText: {
     letterSpacing: 0.5,
   },
   categoryGrid: {

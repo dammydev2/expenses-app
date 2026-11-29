@@ -53,6 +53,7 @@ All data is stored **on the device** in SQLite. There is no account, no server, 
 | Monthly summary | Total spent, donut chart by category, bar chart by day, ranked category list with amounts and percentages |
 | Month-end notification | Local notification on the 1st of each month, linking to that month's review |
 | Daily reminder | Pop-up at a time you choose (10:00 PM by default) if you haven't added an expense for that day; tap to add one. Settings → Daily reminder |
+| Your own categories | Add, rename, recolour, change the icon, reorder and hide categories (e.g. split Utilities into Water and Electricity). Settings → Categories, or **Edit** next to *Category* on Add expense |
 | Close month | Marks a month as reviewed, stores a total snapshot, and optionally locks edits (can be unlocked) |
 | Export | CSV export (for spreadsheets) and a full JSON backup, through the share sheet (Drive, email, files…) |
 | Monthly export | Any month as an Excel workbook (expenses + by-category sheets, real dates, € format, SUM totals) or an A4 PDF report, from the Summary or Review screen |
@@ -160,7 +161,9 @@ Full SQL definitions and the report queries are in [`decision.md` § 7](decision
 
 - **Money is stored as integer cents**: `6500` = €65.00. Never store money as a float. Format only for display, using `Intl.NumberFormat`.
 - **Expense dates are local calendar dates** (`YYYY-MM-DD`), not UTC timestamps, so an expense logged at 23:30 stays on the right day and in the right month.
-- **Categories are archived, never hard-deleted**, because existing expenses still reference them.
+- **A category with expenses is hidden (archived), never deleted**, because those expenses still reference it and must stay in every total. A category no expense has ever used (counting soft-deleted ones, which can still be undone) is deleted. At least one category always stays active.
+- Category names are unique, case-insensitively, including hidden ones (the error points to *Restore*). Renaming or recolouring a category relabels its past expenses too, closed months included: only labels change, never amounts.
+- Order on the Add expense screen is `sort_order`; the arrows on the Categories screen swap neighbours and renumber the active list. A new or restored category goes to the end. A new one gets the palette hue fewest active categories use (`suggestCategoryColor()`); choosing grey groups it into *Other* on the charts.
 - **Schema changes go through migrations** and must never drop user data.
 
 ---
@@ -292,9 +295,9 @@ expense-tracker/
 │   │   ├── review/[month].tsx    # Month review: close / reopen, vs previous month
 │   │   ├── backup.tsx            # Backup & export: JSON backup, CSV, restore, undo
 │   │   ├── settings.tsx          # Daily reminder on/off + time; link to Backup & export
-│   │   ├── categories.tsx        # Manage categories                         (planned)
+│   │   ├── categories/           # index (list, reorder, hidden), new, [id] (edit, hide/delete)
 │   ├── components/               # expense-form, expense-row, month-switcher,
-│   │   │                         # category-icon, snackbar, themed-text/view
+│   │   │                         # category-icon, category-form, snackbar, themed-text/view
 │   │   ├── charts/               # donut-chart, daily-bar-chart, category-breakdown
 │   │   ├── month-report.tsx      # Hero, KPIs and charts for one month (Summary + Review)
 │   │   └── month-export-button.tsx # "Export October 2026 · Excel or PDF"
@@ -414,7 +417,7 @@ Before publishing on Google Play, you'll need a developer account (one-time fee)
 
 - **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), `csv.ts`, `xlsx.ts` (zip parts, escaping, formulas, styles), the month statement (Excel sheets and PDF HTML), the backup format and validation (`backup-format.ts`), and the report aggregations. Most of the bugs that matter will be in these.
 - **Repository tests** run the real migrations and SQL against an in-memory SQLite database (Node's `node:sqlite`, wrapped to look like expo-sqlite in `src/test-utils/test-db.ts`). The backup tests export a populated database, restore it into a fresh one and check every row matches, and check that a failed restore changes nothing.
-- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); send both dev test reminders and tap them (month-end → Review, daily → Add expense); add an expense today and check today's daily reminder is cancelled; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet; export a month to Excel and PDF and check the totals match the Summary.
+- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); add a category, rename one, reorder them and hide one that has expenses (check old expenses and the Summary still show it); send both dev test reminders and tap them (month-end → Review, daily → Add expense); add an expense today and check today's daily reminder is cancelled; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet; export a month to Excel and PDF and check the totals match the Summary.
 
 ---
 

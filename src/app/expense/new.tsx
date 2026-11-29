@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { ExpenseForm, type ExpenseFormValues } from '@/components/expense-form';
@@ -19,19 +19,25 @@ export default function NewExpenseScreen() {
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [initialValues, setInitialValues] = useState<ExpenseFormValues | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      const [cats, lastCategoryId] = await Promise.all([
-        listActiveCategories(db),
-        getLastUsedCategoryId(db),
-      ]);
-      const date = params.date && isValidISODate(params.date) && params.date <= todayISO()
-        ? params.date
-        : todayISO();
-      setCategories(cats);
-      setInitialValues({ categoryId: lastCategoryId ?? cats[0]?.id ?? null, spentOn: date });
-    })();
-  }, [db, params.date]);
+  // Reload on focus: categories may have been added or edited via "Edit" meanwhile.
+  // The form's starting values are only set the first time.
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        const [cats, lastCategoryId] = await Promise.all([
+          listActiveCategories(db),
+          getLastUsedCategoryId(db),
+        ]);
+        const date = params.date && isValidISODate(params.date) && params.date <= todayISO()
+          ? params.date
+          : todayISO();
+        setCategories(cats);
+        setInitialValues(
+          (current) => current ?? { categoryId: lastCategoryId ?? cats[0]?.id ?? null, spentOn: date },
+        );
+      })();
+    }, [db, params.date]),
+  );
 
   async function handleSubmit(input: ExpenseInput) {
     await createExpense(db, input);

@@ -183,6 +183,25 @@ export default function SettingsScreen() {
       </ThemedText>
       <Pressable
         accessibilityRole="button"
+        onPress={() => router.push('/categories')}
+        style={({ pressed }) => [
+          styles.card,
+          styles.row,
+          { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
+        ]}>
+        <MaterialCommunityIcons name="shape-outline" size={24} color={theme.text} />
+        <View style={styles.flex}>
+          <ThemedText type="smallBold" style={styles.rowTitle}>
+            Categories
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Add, rename, reorder or hide categories
+          </ThemedText>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
         onPress={() => router.push('/backup')}
         style={({ pressed }) => [
           styles.card,
