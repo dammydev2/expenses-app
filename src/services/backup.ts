@@ -1,16 +1,14 @@
 /**
  * Export (CSV / JSON backup) and restore, on the device.
  *
- * - Exports are written to a private cache folder and handed to the share sheet, so the
- *   user picks the destination: Google Drive, email, Files, etc. The folder is emptied
- *   before every export, so old copies of the data don't pile up in the cache.
+ * - Exports go through the share sheet (share-file.ts), so the user picks the
+ *   destination: Google Drive, email, Files, etc.
  * - Restore replaces everything. Just before, the current data is saved to a private
  *   "before restore" file, so the last restore can be undone.
  * - File I/O and the share sheet aren't available on web; the screen hides them there.
  */
 import * as DocumentPicker from 'expo-document-picker';
-import { Directory, File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { DATABASE_VERSION } from '@/db/migrations';
@@ -26,6 +24,7 @@ import {
 } from '@/services/backup-format';
 import { buildExpensesCsv } from '@/services/expense-csv';
 import { refreshMonthEndReminder } from '@/services/notifications';
+import { writeAndShare } from '@/services/share-file';
 import { undoDeleteStore } from '@/stores/undo-delete';
 import { toISODate } from '@/utils/dates';
 
@@ -34,28 +33,10 @@ const SNAPSHOT_NAME = 'before-restore.json';
 export const backupFileName = (now = new Date()) => `expense-tracker-backup-${toISODate(now)}.json`;
 export const csvFileName = (now = new Date()) => `expenses-${toISODate(now)}.csv`;
 
-/** An empty private folder for the file about to be shared. */
-function freshExportDir(): Directory {
-  const dir = new Directory(Paths.cache, 'exports');
-  if (dir.exists) dir.delete();
-  dir.create({ intermediates: true });
-  return dir;
-}
-
-async function writeAndShare(name: string, content: string, mimeType: string, dialogTitle: string) {
-  if (!(await Sharing.isAvailableAsync())) {
-    throw new Error('Sharing files is not available on this device.');
-  }
-  const file = new File(freshExportDir(), name);
-  file.create({ overwrite: true });
-  await file.write(content);
-  await Sharing.shareAsync(file.uri, { mimeType, dialogTitle, UTI: mimeType === 'text/csv' ? 'public.comma-separated-values-text' : 'public.json' });
-}
-
 /** Full JSON backup → share sheet. Resolves when the share sheet closes. */
 export async function shareBackup(db: SQLiteDatabase, now = new Date()): Promise<BackupSummary> {
   const backup = buildBackup(await readBackupData(db), DATABASE_VERSION, now);
-  await writeAndShare(backupFileName(now), JSON.stringify(backup), 'application/json', 'Save your backup');
+  await writeAndShare(backupFileName(now), JSON.stringify(backup), 'json', 'Save your backup');
   await setLastBackupAt(db, backup.exportedAt);
   return summarizeBackup(backup);
 }
@@ -64,7 +45,7 @@ export async function shareBackup(db: SQLiteDatabase, now = new Date()): Promise
 export async function shareExpensesCsv(db: SQLiteDatabase, now = new Date()): Promise<number> {
   const rows = await listExpensesForCsv(db);
   if (rows.length === 0) throw new Error('There are no expenses to export yet.');
-  await writeAndShare(csvFileName(now), buildExpensesCsv(rows), 'text/csv', 'Export expenses');
+  await writeAndShare(csvFileName(now), buildExpensesCsv(rows), 'csv', 'Export expenses');
   return rows.length;
 }
 

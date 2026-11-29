@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MonthExportButton } from '@/components/month-export-button';
 import { MonthReport } from '@/components/month-report';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -15,6 +16,7 @@ import {
   reopenMonth,
   type MonthClosure,
 } from '@/db/repos/months';
+import { useMonthExport } from '@/hooks/use-month-export';
 import { useTheme } from '@/hooks/use-theme';
 import { cancelMonthEndReminder, sendTestReminder } from '@/services/notifications';
 import { compareMonths } from '@/utils/chart-math';
@@ -56,6 +58,7 @@ function Review({ month }: { month: YearMonth }) {
   const [state, setState] = useState<State | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { exporting, chooseAndExport } = useMonthExport();
   const [devNotice, setDevNotice] = useState<string | null>(null);
 
   const previousMonth = addMonths(month, -1);
@@ -137,6 +140,10 @@ function Review({ month }: { month: YearMonth }) {
           />
 
           <MonthReport month={month} />
+
+          {state.totalCents > 0 ? (
+            <MonthExportButton month={month} exporting={exporting} onPress={() => chooseAndExport(month)} />
+          ) : null}
 
           {__DEV__ ? (
             <Pressable

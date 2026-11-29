@@ -2,7 +2,7 @@
 
 An offline-first mobile app for logging daily spending and reviewing it month by month. Built with React Native (Expo) and SQLite. Android is the first target; iOS can follow from the same codebase.
 
-> **Status:** Phase 4 complete: expense logging, monthly summary with charts, the month-end reminder with review / close / reopen, and CSV export plus JSON backup and restore. Next: Phase 5 (use it for a full month). See [Roadmap](#roadmap).
+> **Status:** Phase 4 complete: expense logging, monthly summary with charts, the month-end reminder with review / close / reopen, monthly Excel / PDF exports, and JSON backup and restore with CSV export. Next: Phase 5 (use it for a full month). See [Roadmap](#roadmap).
 > For *why* the project uses this stack and design, see [`decision.md`](decision.md).
 
 ---
@@ -54,6 +54,7 @@ All data is stored **on the device** in SQLite. There is no account, no server, 
 | Month-end notification | Local notification on the 1st of each month, linking to that month's review |
 | Close month | Marks a month as reviewed, stores a total snapshot, and optionally locks edits (can be unlocked) |
 | Export | CSV export (for spreadsheets) and a full JSON backup, through the share sheet (Drive, email, files…) |
+| Monthly export | Any month as an Excel workbook (expenses + by-category sheets, real dates, € format, SUM totals) or an A4 PDF report, from the Summary or Review screen |
 | Restore | Restore a JSON backup after a wipe or on a new phone, with a preview first and an undo straight after |
 | Settings | Currency (EUR by default), locale formatting, notification time, first day of week |
 
@@ -92,6 +93,7 @@ Income tracking and savings, cloud sync across devices, shared household budgets
 | Dates | Small local helpers in `src/utils/dates.ts` (no library needed so far) |
 | State | React state + a tiny `useSyncExternalStore` store; Zustand if it grows |
 | Forms / validation | react-hook-form + zod *(to be added)* |
+| Month export | [expo-print](https://docs.expo.dev/versions/latest/sdk/print/) (HTML → PDF); `.xlsx` written by `src/utils/xlsx.ts` and zipped with [fflate](https://github.com/101arrowz/fflate) |
 | Export / restore | [expo-file-system](https://docs.expo.dev/versions/latest/sdk/filesystem/) (`File`, `Paths`), [expo-sharing](https://docs.expo.dev/versions/latest/sdk/sharing/), [expo-document-picker](https://docs.expo.dev/versions/latest/sdk/document-picker/) |
 | Builds | EAS Build |
 
@@ -215,6 +217,23 @@ Fallback: if last month has spending and no month_closures row,
 
 ## Backup, restore and export
 
+### Monthly export (Excel / PDF)
+
+Open **Summary** (any month) or **Review**, then tap **Export October 2026 · Excel or PDF** (also the export icon in the Summary header) and choose a format. The file goes to the share sheet as `expenses-YYYY-MM.xlsx` or `expenses-YYYY-MM.pdf`.
+
+| Excel (`.xlsx`) | PDF (A4) |
+|---|---|
+| **Expenses** sheet: Date, Category, Note, Amount. Frozen header, filters, `SUM` total | Header with status (closed / open), KPIs: total, count, per day, top category |
+| **By category** sheet: Expenses, Amount, Share (formulas), totals | By-category table with share bars, then every expense; header repeats on each page |
+| Dates are real dates, amounts are numbers in `€#,##0.00`, so sorting and sums work | Notes keep their line breaks |
+
+- **One data model, two layouts.** `buildMonthStatement()` turns a month into a statement. `buildMonthWorkbook()` and `buildMonthHtml()` lay it out (`src/services/month-statement.ts`, pure and tested). `month-export.ts` loads, renders and shares.
+- **The `.xlsx` writer is ours** (`src/utils/xlsx.ts`, ~250 lines): inline strings, a fixed set of named styles, widths, frozen rows, autofilter, formulas with cached values. It avoids a large spreadsheet library. Text cells are always text, so a note like `=SUM(…)` never runs.
+- **The PDF is HTML** printed by `expo-print`. User text is HTML-escaped and only validated hex colours reach the CSS. The totals row is a normal last row, not `<tfoot>`, which Chrome repeats on every page.
+- Includes only that month's live expenses. A month with none can't be exported.
+
+### Backup and restore
+
 Everything lives in SQLite on the phone, so the **Backup & export** screen (the backup icon on the Home header, route `/backup`) is the safety net.
 
 | Action | What it does |
@@ -263,7 +282,8 @@ expense-tracker/
 │   ├── components/               # expense-form, expense-row, month-switcher,
 │   │   │                         # category-icon, snackbar, themed-text/view
 │   │   ├── charts/               # donut-chart, daily-bar-chart, category-breakdown
-│   │   └── month-report.tsx      # Hero, KPIs and charts for one month (Summary + Review)
+│   │   ├── month-report.tsx      # Hero, KPIs and charts for one month (Summary + Review)
+│   │   └── month-export-button.tsx # "Export October 2026 · Excel or PDF"
 │   ├── constants/                # theme.ts (UI colours, spacing), chart-palette.ts
 │   ├── db/
 │   │   ├── migrations.ts         # Versioned schema migrations (PRAGMA user_version)
@@ -274,10 +294,11 @@ expense-tracker/
 │   ├── hooks/                    # use-month-expenses, use-month-report, use-month-status,
 │   │                             # use-notification-observer, use-theme, …
 │   ├── services/                 # notifications.ts, month-reminder.ts, backup.ts (device I/O),
-│   │                             # backup-format.ts + expense-csv.ts (pure, tested)
+│   │                             # month-export.ts, share-file.ts; pure + tested:
+│   │                             # backup-format.ts, expense-csv.ts, month-statement.ts
 │   ├── stores/                   # undo-delete.ts
 │   ├── test-utils/               # In-memory SQLite adapter for Jest
-│   └── utils/                    # money.ts, dates.ts, chart-math.ts, csv.ts (+ __tests__)
+│   └── utils/                    # money.ts, dates.ts, chart-math.ts, csv.ts, xlsx.ts (+ __tests__)
 ├── assets/                       # Icons, splash
 ├── app.json                      # Expo config (name, icons, plugins)
 ├── package.json
@@ -376,9 +397,9 @@ Before publishing on Google Play, you'll need a developer account (one-time fee)
 
 ## Testing
 
-- **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), `csv.ts`, the backup format and validation (`backup-format.ts`), and the report aggregations. Most of the bugs that matter will be in these.
+- **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), `csv.ts`, `xlsx.ts` (zip parts, escaping, formulas, styles), the month statement (Excel sheets and PDF HTML), the backup format and validation (`backup-format.ts`), and the report aggregations. Most of the bugs that matter will be in these.
 - **Repository tests** run the real migrations and SQL against an in-memory SQLite database (Node's `node:sqlite`, wrapped to look like expo-sqlite in `src/test-utils/test-db.ts`). The backup tests export a populated database, restore it into a fresh one and check every row matches, and check that a failed restore changes nothing.
-- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); send the dev test reminder and tap it; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet.
+- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); send the dev test reminder and tap it; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet; export a month to Excel and PDF and check the totals match the Summary.
 
 ---
 
@@ -390,7 +411,7 @@ Before publishing on Google Play, you'll need a developer account (one-time fee)
 | 1 | Database layer, migrations, seed categories; add/list/edit/delete expenses; month navigation | ✅ Done |
 | 2 | Summary screen: donut chart, daily bar chart, category breakdown | ✅ Done |
 | 3 | Month-end notification, review screen, close/lock month | ✅ Done |
-| 4 | CSV/JSON export, backup restore | ✅ Done |
+| 4 | CSV/JSON export, backup restore, monthly Excel/PDF export | ✅ Done |
 | 5 | Use the app for a full month; collect issues | ⏳ Next |
 | 6 | v2: budgets, recurring expenses, daily reminder, comparisons, search | |
 | 7 | Release: icon, splash, privacy policy, Play Store | |
