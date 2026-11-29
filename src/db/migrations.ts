@@ -80,6 +80,18 @@ export const migrations: Migration[] = [
       );
     }
   },
+
+  // v3: month review / close. One row per reviewed month; a locked month rejects edits.
+  async (db) => {
+    await db.execAsync(`
+      CREATE TABLE month_closures (
+        month       TEXT PRIMARY KEY NOT NULL,   -- 'YYYY-MM'
+        closed_at   TEXT NOT NULL,
+        total_cents INTEGER NOT NULL,            -- snapshot of the total when closed
+        is_locked   INTEGER NOT NULL DEFAULT 1
+      );
+    `);
+  },
 ];
 
 export const DATABASE_VERSION = migrations.length;

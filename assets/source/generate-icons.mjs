@@ -73,6 +73,9 @@ await render('android-icon-foreground.png', logoSvg({ scale: 0.72 }), 512);
 // Android 13+ "themed icons": the system recolours this using only its alpha channel.
 await render('android-icon-monochrome.png', logoSvg({ scale: 0.72, mono: true }), 432);
 
+// Android status-bar notification icon: white glyph on transparent (Android ignores colour).
+await render('notification-icon.png', logoSvg({ scale: 1.2, mono: true }), 96);
+
 // Splash screen image (transparent; the background colour is set in app.json).
 await render('splash-icon.png', logoSvg({ scale: 0.85 }), 1024);
 

@@ -29,6 +29,16 @@ export function createTestDb(): SQLiteDatabase {
     async getAllAsync<T>(source: string, ...params: unknown[]) {
       return raw.prepare(source).all(...flatten(params)) as T[];
     },
+    async prepareAsync(source: string) {
+      const statement = raw.prepare(source);
+      return {
+        async executeAsync(...params: unknown[]) {
+          const result = statement.run(...flatten(params));
+          return { changes: Number(result.changes), lastInsertRowId: Number(result.lastInsertRowid) };
+        },
+        async finalizeAsync() {},
+      };
+    },
     async withTransactionAsync(task: () => Promise<void>) {
       raw.exec('BEGIN');
       try {
@@ -38,6 +48,10 @@ export function createTestDb(): SQLiteDatabase {
         raw.exec('ROLLBACK');
         throw e;
       }
+    },
+    /** Same as withTransactionAsync; queries go through `txn` (this same object). */
+    async withExclusiveTransactionAsync(task: (txn: unknown) => Promise<void>) {
+      await db.withTransactionAsync(() => task(db));
     },
   };
 

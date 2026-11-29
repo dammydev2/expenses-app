@@ -7,6 +7,10 @@ import { ExpenseForm, type ExpenseFormValues } from '@/components/expense-form';
 import { listActiveCategories } from '@/db/repos/categories';
 import { createExpense, getLastUsedCategoryId } from '@/db/repos/expenses';
 import type { Category, ExpenseInput } from '@/db/types';
+import {
+  refreshMonthEndReminder,
+  requestNotificationPermissionIfUndecided,
+} from '@/services/notifications';
 import { isValidISODate, todayISO } from '@/utils/dates';
 
 export default function NewExpenseScreen() {
@@ -32,6 +36,10 @@ export default function NewExpenseScreen() {
   async function handleSubmit(input: ExpenseInput) {
     await createExpense(db, input);
     router.back();
+    // A sensible moment to ask: the user has just started tracking. Asked at most once.
+    requestNotificationPermissionIfUndecided()
+      .then((granted) => (granted ? refreshMonthEndReminder(db) : undefined))
+      .catch((e) => console.warn('Notification setup failed', e));
   }
 
   if (!categories || !initialValues) return <ActivityIndicator style={styles.loading} />;

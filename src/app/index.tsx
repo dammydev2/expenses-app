@@ -13,9 +13,16 @@ import { Spacing } from '@/constants/theme';
 import { restoreExpense } from '@/db/repos/expenses';
 import type { ExpenseWithCategory } from '@/db/types';
 import { useMonthExpenses } from '@/hooks/use-month-expenses';
+import { useMonthStatus } from '@/hooks/use-month-status';
 import { useTheme } from '@/hooks/use-theme';
 import { undoDeleteStore, useDeletedExpense } from '@/stores/undo-delete';
-import { currentMonth, defaultDateForMonth, formatDayHeader, type ISODate } from '@/utils/dates';
+import {
+  currentMonth,
+  defaultDateForMonth,
+  formatDayHeader,
+  formatMonthLabel,
+  type ISODate,
+} from '@/utils/dates';
 import { formatCents, sumCents } from '@/utils/money';
 
 type DaySection = { day: ISODate; total: number; data: ExpenseWithCategory[] };
@@ -41,18 +48,29 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [month, setMonth] = useState(currentMonth());
   const { expenses, loading, error, reload } = useMonthExpenses(month);
+  const { isLocked, unreviewed } = useMonthStatus(month);
   const deleted = useDeletedExpense();
+  const [undoError, setUndoError] = useState<string | null>(null);
 
   const sections = useMemo(() => groupByDay(expenses), [expenses]);
   const total = useMemo(() => sumCents(expenses.map((e) => e.amountCents)), [expenses]);
 
   const dismissSnackbar = useCallback(() => undoDeleteStore.set(null), []);
+  const dismissUndoError = useCallback(() => setUndoError(null), []);
 
   async function undoDelete() {
     if (!deleted) return;
     undoDeleteStore.set(null);
-    await restoreExpense(db, deleted.id);
+    try {
+      await restoreExpense(db, deleted.id);
+    } catch (e) {
+      setUndoError(e instanceof Error ? e.message : 'Could not undo');
+    }
     await reload();
+  }
+
+  function openReview(reviewMonth: string) {
+    router.push({ pathname: '/review/[month]', params: { month: reviewMonth } });
   }
 
   function openSummary() {
@@ -63,8 +81,31 @@ export default function HomeScreen() {
     router.push({ pathname: '/expense/new', params: { date: defaultDateForMonth(month) } });
   }
 
+  const monthName = formatMonthLabel(month).split(' ')[0];
+
   const header = (
     <View style={styles.header}>
+      {unreviewed ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${formatMonthLabel(unreviewed.month)} isn't closed yet. Review it`}
+          onPress={() => openReview(unreviewed.month)}
+          style={({ pressed }) => [
+            styles.banner,
+            { borderColor: theme.tint, opacity: pressed ? 0.7 : 1 },
+          ]}>
+          <MaterialCommunityIcons name="clipboard-check-outline" size={22} color={theme.text} />
+          <View style={styles.flex}>
+            <ThemedText type="smallBold">
+              {formatMonthLabel(unreviewed.month).split(' ')[0]} isn&apos;t closed yet
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              You spent {formatCents(unreviewed.totalCents)}. Review and close it.
+            </ThemedText>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
+        </Pressable>
+      ) : null}
       <MonthSwitcher month={month} onChange={setMonth} />
       <Pressable
         accessibilityRole="button"
@@ -88,6 +129,21 @@ export default function HomeScreen() {
           <MaterialCommunityIcons name="chevron-right" size={18} color={theme.tint} />
         </View>
       </Pressable>
+      {isLocked ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${monthName} is closed. Open the review to reopen it`}
+          onPress={() => openReview(month)}
+          style={styles.lockedRow}>
+          <MaterialCommunityIcons name="lock" size={16} color={theme.textSecondary} />
+          <ThemedText type="small" themeColor="textSecondary">
+            {monthName} is closed ·{' '}
+          </ThemedText>
+          <ThemedText type="smallBold" style={{ color: theme.tint }}>
+            Reopen
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 
@@ -96,13 +152,22 @@ export default function HomeScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Monthly summary"
-              hitSlop={12}
-              onPress={openSummary}>
-              <MaterialCommunityIcons name="chart-donut" size={24} color={theme.text} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Monthly summary"
+                hitSlop={12}
+                onPress={openSummary}>
+                <MaterialCommunityIcons name="chart-donut" size={24} color={theme.text} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Backup and export"
+                hitSlop={12}
+                onPress={() => router.push('/backup')}>
+                <MaterialCommunityIcons name="backup-restore" size={24} color={theme.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -143,20 +208,30 @@ export default function HomeScreen() {
         }
       />
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Add expense"
-        onPress={addExpense}
-        style={({ pressed }) => [
-          styles.fab,
-          {
-            backgroundColor: theme.tint,
-            bottom: insets.bottom + Spacing.four,
-            opacity: pressed ? 0.85 : 1,
-          },
-        ]}>
-        <MaterialCommunityIcons name="plus" size={30} color={theme.onTint} />
-      </Pressable>
+      {isLocked ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add expense"
+          onPress={addExpense}
+          style={({ pressed }) => [
+            styles.fab,
+            {
+              backgroundColor: theme.tint,
+              bottom: insets.bottom + Spacing.four,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}>
+          <MaterialCommunityIcons name="plus" size={30} color={theme.onTint} />
+        </Pressable>
+      )}
+
+      {undoError ? (
+        <Snackbar
+          message={undoError}
+          onDismiss={dismissUndoError}
+          bottomOffset={insets.bottom + 88}
+        />
+      ) : null}
 
       {deleted ? (
         <Snackbar
@@ -175,6 +250,11 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.four,
+  },
   header: {
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.three,
@@ -184,6 +264,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Spacing.four,
     borderRadius: Spacing.three,
+  },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderWidth: 1.5,
+    borderRadius: Spacing.three,
+    marginBottom: Spacing.two,
+  },
+  lockedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
+    paddingVertical: Spacing.one,
   },
   summaryLink: {
     flexDirection: 'row',

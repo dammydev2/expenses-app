@@ -2,7 +2,7 @@
 
 An offline-first mobile app for logging daily spending and reviewing it month by month. Built with React Native (Expo) and SQLite. Android is the first target; iOS can follow from the same codebase.
 
-> **Status:** Phase 2 complete: expense logging plus a monthly summary with a category donut, category breakdown and daily bar chart. Next: Phase 3 (month-end notification and close month). See [Roadmap](#roadmap).
+> **Status:** Phase 4 complete: expense logging, monthly summary with charts, the month-end reminder with review / close / reopen, and CSV export plus JSON backup and restore. Next: Phase 5 (use it for a full month). See [Roadmap](#roadmap).
 > For *why* the project uses this stack and design, see [`decision.md`](decision.md).
 
 ---
@@ -16,6 +16,7 @@ An offline-first mobile app for logging daily spending and reviewing it month by
 - [Data model](#data-model)
 - [Reports and charts](#reports-and-charts)
 - [Month close and notifications](#month-close-and-notifications)
+- [Backup, restore and export](#backup-restore-and-export)
 - [Project structure](#project-structure)
 - [Getting started](#getting-started)
 - [Scripts](#scripts)
@@ -52,7 +53,8 @@ All data is stored **on the device** in SQLite. There is no account, no server, 
 | Monthly summary | Total spent, donut chart by category, bar chart by day, ranked category list with amounts and percentages |
 | Month-end notification | Local notification on the 1st of each month, linking to that month's review |
 | Close month | Marks a month as reviewed, stores a total snapshot, and optionally locks edits (can be unlocked) |
-| Export | CSV and JSON export through the Android share sheet (Drive, email, files…) |
+| Export | CSV export (for spreadsheets) and a full JSON backup, through the share sheet (Drive, email, files…) |
+| Restore | Restore a JSON backup after a wipe or on a new phone, with a preview first and an undo straight after |
 | Settings | Currency (EUR by default), locale formatting, notification time, first day of week |
 
 ### v2
@@ -86,11 +88,11 @@ Income tracking and savings, cloud sync across devices, shared household budgets
 | Icons | `@expo/vector-icons` (MaterialCommunityIcons) |
 | Tests | Jest (`jest-expo`); repository tests use Node's built-in `node:sqlite` in memory |
 | Charts | Hand-built with [react-native-svg](https://github.com/software-mansion/react-native-svg); geometry in `src/utils/chart-math.ts` (unit-tested) |
-| Notifications | [expo-notifications](https://docs.expo.dev/versions/latest/sdk/notifications/) (local, scheduled) *(to be added)* |
+| Notifications | [expo-notifications](https://docs.expo.dev/versions/latest/sdk/notifications/): local scheduled notifications, no server |
 | Dates | Small local helpers in `src/utils/dates.ts` (no library needed so far) |
 | State | React state + a tiny `useSyncExternalStore` store; Zustand if it grows |
 | Forms / validation | react-hook-form + zod *(to be added)* |
-| Export | expo-file-system + expo-sharing *(to be added)* |
+| Export / restore | [expo-file-system](https://docs.expo.dev/versions/latest/sdk/filesystem/) (`File`, `Paths`), [expo-sharing](https://docs.expo.dev/versions/latest/sdk/sharing/), [expo-document-picker](https://docs.expo.dev/versions/latest/sdk/document-picker/) |
 | Builds | EAS Build |
 
 ---
@@ -144,7 +146,7 @@ recurring_expenses ──► categories
 |---|---|---|
 | `categories` | Spending categories | `id` (UUID), `name`, `icon`, `color`, `sort_order`, `is_archived` |
 | `expenses` | One row per expense | `id`, `amount_cents` (INTEGER), `currency`, `category_id`, `spent_on` (`YYYY-MM-DD`), `note`, `deleted_at` |
-| `month_closures` | Reviewed/closed months | `month` (`YYYY-MM`), `closed_at`, `total_cents`, `is_locked` |
+| `month_closures` | Reviewed/closed months (migration v3) | `month` (`YYYY-MM`), `closed_at`, `total_cents` (snapshot), `is_locked` |
 | `settings` | App preferences | `key`, `value` |
 | `budgets` *(v2)* | Monthly limits | `category_id` (NULL = overall), `amount_cents` |
 | `recurring_expenses` *(v2)* | Repeating costs | `amount_cents`, `category_id`, `day_of_month`, `last_applied` |
@@ -184,22 +186,60 @@ The **Summary** screen (`src/app/summary.tsx`) opens from the chart icon in the 
 ## Month close and notifications
 
 ```
-App opens
-  └─ notifications.ensureScheduled()
-       └─ schedules a local notification for the 1st of next month, 09:00
-            "October is over: you spent €1,240. Tap to review."
+Home screen gains focus (app start, after every add/edit/delete)
+  └─ refreshMonthEndReminder()
+       └─ (re)schedules ONE local notification for the current month:
+          id "month-end-review-2026-11", fires 1 Dec 09:00
+          "November is over: You spent €1,240.00. Tap to review and close the month."
 
-User taps notification ──► /review/2026-10
-  └─ reports repo computes totals + charts live
-  └─ "Close October" ──► INSERT INTO month_closures (…)
+User taps the notification ──► /review/2026-11   (useNotificationObserver)
+  ├─ status card: "Ready to close November?" → [Close November]
+  ├─ comparison with October (↑/↓ amount and %)
+  └─ the month's charts (MonthReport, shared with the Summary screen)
 
-Fallback: on app open, if last month has no month_closures row,
-          show an "October isn't reviewed yet" banner.
+[Close November] ──► month_closures row (locked) + cancel any pending reminder
+[Reopen November] ──► unlocked, still counts as reviewed; close again when done
+
+Fallback: if last month has spending and no month_closures row,
+          the home screen shows a "November isn't closed yet" banner.
 ```
 
-- Notifications are **local** (`expo-notifications`), so no server or push service is needed.
-- Android 13+ requires runtime notification permission. The app asks after the first expense is saved, not on first launch.
-- Locked months reject edits in the repository layer, not just in the UI. The user can unlock a month from its review screen.
+- **Local notifications only**, through `expo-notifications`. This works in Expo Go; push notifications don't, but the app doesn't need them.
+- **One reminder per month** (`month-end-review-YYYY-MM`), so rescheduling November's reminder never cancels October's if October's is still pending.
+- **Permission** is requested once, right after the first expense is saved, never on first launch. Android 13+ needs the notification channel (`monthly-review`) created first; `configureNotifications()` does that at startup.
+- **Locking is enforced in the expenses repository** (`assertMonthOpen`), not just hidden in the UI. Adding, editing, moving an expense into or out of a closed month, deleting and undoing a delete all throw `MonthLockedError`. The UI also hides the + button for closed months and shows expenses read-only with a "Reopen" link.
+- A month can only be closed after it ends.
+- Notification taps only navigate to `/review/YYYY-MM` URLs (`parseReviewUrl`); any other URL in notification data is ignored.
+- **Testing the reminder:** in development builds the Review screen has a *Dev only: send this month's reminder in 10 s* link. It's hidden in release builds (`__DEV__`).
+- The status-bar notification icon is `assets/images/notification-icon.png` (generated by `npm run icons`). Expo Go uses its own icon; your icon appears in development and release builds.
+
+## Backup, restore and export
+
+Everything lives in SQLite on the phone, so the **Backup & export** screen (the backup icon on the Home header, route `/backup`) is the safety net.
+
+| Action | What it does |
+|---|---|
+| **Save backup** | Writes every row (categories incl. archived, expenses incl. soft-deleted, closed months, settings) to `expense-tracker-backup-YYYY-MM-DD.json` and opens the share sheet. Records `last_backup_at` in `settings`. |
+| **Export CSV** | Live expenses, oldest first: `Date, Month, Category, Amount, Currency, Note`. For spreadsheets only, it can't be restored. |
+| **Choose backup file** | Picks a `.json`, validates all of it, shows what's inside (date, expense count, date range), and asks before replacing anything. |
+| **Undo restore** | Shown after a restore. Puts back the data the restore replaced. **Keep** deletes that copy. |
+
+```
+Backup file (formatVersion 1)
+{ "format": "expense-tracker-backup", "formatVersion": 1, "schemaVersion": 3,
+  "exportedAt": "2026-11-28T10:00:00.000Z",
+  "data": { "categories": [...], "expenses": [...], "monthClosures": [...], "settings": {...} } }
+```
+
+- **The format is separate from the schema.** `formatVersion` only changes when the file layout changes, and `parseBackup()` must keep reading every older version. A schema migration doesn't change old backups.
+- **Restore validates first, then replaces.** `parseBackup()` (`src/services/backup-format.ts`) checks types, integer cents within limits, real dates, unique ids, and that every expense's category exists. Nothing reaches the database unless the whole file passes. Errors are written for the user ("This backup is damaged: expense 12 has an invalid amount.").
+- **Restore is all or nothing.** `replaceAllData()` deletes and re-inserts inside `withExclusiveTransactionAsync`, with prepared statements. If any insert fails, the database stays as it was. Closed months come back closed; the month lock doesn't apply to a restore.
+- **Replace, not merge.** Restoring is for a wiped or new phone. Merging two phones' data belongs with sync (Phase 8).
+- **Undo:** just before restoring, the current data is written to `before-restore.json` in the app's private document folder.
+- **Files are private and short-lived.** Exports are written to `cache/exports/`, which is emptied before each export. The picker's cached copy is deleted after reading.
+- **CSV safety:** text starting with `=`, `+`, `-`, `@` is prefixed with `'` so a note can't run as a spreadsheet formula. The file has a UTF-8 BOM so Excel shows `€` correctly. Amounts use a dot (`65.50`).
+- **Android auto-backup** (on by default in Expo apps) may also copy the database to the user's Google account. Don't rely on it: the user has to turn it on, it has a size limit, and it only restores when the app is installed again (or during a new phone's setup).
+- **Not on web:** the screen says so. The share sheet can't share local files there.
 
 ---
 
@@ -216,24 +256,28 @@ expense-tracker/
 │   │   ├── expense/new.tsx       # Add expense
 │   │   ├── expense/[id].tsx      # Edit / delete expense
 │   │   ├── summary.tsx           # Monthly summary: donut, breakdown, daily bars
-│   │   ├── review/[month].tsx    # Month review + close                      (planned)
+│   │   ├── review/[month].tsx    # Month review: close / reopen, vs previous month
+│   │   ├── backup.tsx            # Backup & export: JSON backup, CSV, restore, undo
 │   │   ├── categories.tsx        # Manage categories                         (planned)
 │   │   └── settings.tsx          #                                            (planned)
 │   ├── components/               # expense-form, expense-row, month-switcher,
 │   │   │                         # category-icon, snackbar, themed-text/view
-│   │   └── charts/               # donut-chart, daily-bar-chart, category-breakdown
+│   │   ├── charts/               # donut-chart, daily-bar-chart, category-breakdown
+│   │   └── month-report.tsx      # Hero, KPIs and charts for one month (Summary + Review)
 │   ├── constants/                # theme.ts (UI colours, spacing), chart-palette.ts
 │   ├── db/
 │   │   ├── migrations.ts         # Versioned schema migrations (PRAGMA user_version)
 │   │   ├── seed.ts               # Default categories + settings
 │   │   ├── types.ts              # Category, Expense, ExpenseInput…
-│   │   ├── repos/                # categories.ts, expenses.ts, reports.ts: ALL SQL lives here
+│   │   ├── repos/                # categories, expenses, reports, months, backup: ALL SQL lives here
 │   │   └── __tests__/            # Repository + migration tests (real SQL, in memory)
-│   ├── hooks/                    # use-month-expenses, use-month-report, use-theme, …
-│   ├── services/                 # notifications, export, month close          (planned)
+│   ├── hooks/                    # use-month-expenses, use-month-report, use-month-status,
+│   │                             # use-notification-observer, use-theme, …
+│   ├── services/                 # notifications.ts, month-reminder.ts, backup.ts (device I/O),
+│   │                             # backup-format.ts + expense-csv.ts (pure, tested)
 │   ├── stores/                   # undo-delete.ts
 │   ├── test-utils/               # In-memory SQLite adapter for Jest
-│   └── utils/                    # money.ts, dates.ts, chart-math.ts (+ __tests__)
+│   └── utils/                    # money.ts, dates.ts, chart-math.ts, csv.ts (+ __tests__)
 ├── assets/                       # Icons, splash
 ├── app.json                      # Expo config (name, icons, plugins)
 ├── package.json
@@ -332,9 +376,9 @@ Before publishing on Google Play, you'll need a developer account (one-time fee)
 
 ## Testing
 
-- **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), and the report aggregations. Most of the bugs that matter will be in these.
-- **Repository tests** run the real migrations and SQL against an in-memory SQLite database (Node's `node:sqlite`, wrapped to look like expo-sqlite in `src/test-utils/test-db.ts`).
-- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and unlock a month; receive the notification; export and re-import a backup.
+- **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), `csv.ts`, the backup format and validation (`backup-format.ts`), and the report aggregations. Most of the bugs that matter will be in these.
+- **Repository tests** run the real migrations and SQL against an in-memory SQLite database (Node's `node:sqlite`, wrapped to look like expo-sqlite in `src/test-utils/test-db.ts`). The backup tests export a populated database, restore it into a fresh one and check every row matches, and check that a failed restore changes nothing.
+- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); send the dev test reminder and tap it; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet.
 
 ---
 
@@ -345,9 +389,9 @@ Before publishing on Google Play, you'll need a developer account (one-time fee)
 | 0 | Project setup (Expo, TypeScript, expo-router) | ✅ Done |
 | 1 | Database layer, migrations, seed categories; add/list/edit/delete expenses; month navigation | ✅ Done |
 | 2 | Summary screen: donut chart, daily bar chart, category breakdown | ✅ Done |
-| 3 | Month-end notification, review screen, close/lock month | ⏳ Next |
-| 4 | CSV/JSON export, backup restore | |
-| 5 | Use the app for a full month; collect issues | |
+| 3 | Month-end notification, review screen, close/lock month | ✅ Done |
+| 4 | CSV/JSON export, backup restore | ✅ Done |
+| 5 | Use the app for a full month; collect issues | ⏳ Next |
 | 6 | v2: budgets, recurring expenses, daily reminder, comparisons, search | |
 | 7 | Release: icon, splash, privacy policy, Play Store | |
 | 8 | Optional cloud sync (Node/PHP API + MySQL/Postgres) | |

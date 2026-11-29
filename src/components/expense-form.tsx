@@ -42,9 +42,18 @@ type Props = {
   submitLabel: string;
   onSubmit: (input: ExpenseInput) => Promise<void>;
   onDelete?: () => void;
+  /** Show the expense without allowing changes (e.g. its month is closed). */
+  readOnly?: boolean;
 };
 
-export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, onDelete }: Props) {
+export function ExpenseForm({
+  categories,
+  initialValues,
+  submitLabel,
+  onSubmit,
+  onDelete,
+  readOnly = false,
+}: Props) {
   const theme = useTheme();
   const today = todayISO();
   const yesterday = addDays(today, -1);
@@ -62,6 +71,7 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
   const amountCents = parseAmountToCents(amountText);
 
   function openDatePicker() {
+    if (readOnly) return;
     if (Platform.OS === 'android') {
       DateTimePickerAndroid.open({
         value: parseISODate(spentOn),
@@ -75,7 +85,7 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
   }
 
   async function handleSubmit() {
-    if (saving) return;
+    if (saving || readOnly) return;
     if (amountCents === null) {
       setError('Enter an amount greater than 0, e.g. 65 or 12.50');
       return;
@@ -100,7 +110,8 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
       <Pressable
         key={label}
         accessibilityRole="button"
-        accessibilityState={{ selected }}
+        accessibilityState={{ selected, disabled: readOnly }}
+        disabled={readOnly}
         onPress={() => setSpentOn(value)}
         style={[
           styles.chip,
@@ -118,17 +129,18 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
     <>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              onPress={handleSubmit}
-              disabled={saving}
-              hitSlop={12}>
-              <ThemedText type="smallBold" style={{ color: theme.tint, fontSize: 16 }}>
-                Save
-              </ThemedText>
-            </Pressable>
-          ),
+          headerRight: () =>
+            readOnly ? null : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleSubmit}
+                disabled={saving}
+                hitSlop={12}>
+                <ThemedText type="smallBold" style={{ color: theme.tint, fontSize: 16 }}>
+                  Save
+                </ThemedText>
+              </Pressable>
+            ),
         }}
       />
 
@@ -140,13 +152,18 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled">
           {/* Amount */}
-          <View style={[styles.amountRow, { borderColor: error && amountCents === null ? theme.danger : theme.border }]}>
+          <View
+            style={[
+              styles.amountRow,
+              { borderColor: error && amountCents === null ? theme.danger : theme.border },
+            ]}>
             <ThemedText style={styles.currency} themeColor="textSecondary">
               {currencySymbol()}
             </ThemedText>
             <TextInput
               accessibilityLabel="Amount"
-              autoFocus={!initialValues.amountCents}
+              autoFocus={!initialValues.amountCents && !readOnly}
+              editable={!readOnly}
               keyboardType="decimal-pad"
               placeholder="0.00"
               placeholderTextColor={theme.textSecondary}
@@ -173,7 +190,8 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
                   key={category.id}
                   accessibilityRole="button"
                   accessibilityLabel={category.name}
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ selected, disabled: readOnly }}
+                  disabled={readOnly}
                   onPress={() => {
                     setCategoryId(category.id);
                     if (error) setError(null);
@@ -204,6 +222,7 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Date: ${formatLongDate(spentOn)}. Change date`}
+              disabled={readOnly}
               onPress={openDatePicker}
               style={[
                 styles.chip,
@@ -213,7 +232,9 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
                 },
               ]}>
               <ThemedText type="small">
-                {spentOn !== today && spentOn !== yesterday ? formatLongDate(spentOn) : 'Pick date…'}
+                {spentOn !== today && spentOn !== yesterday
+                  ? formatLongDate(spentOn)
+                  : 'Pick date…'}
               </ThemedText>
             </Pressable>
           </View>
@@ -238,6 +259,7 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
             value={note}
             onChangeText={setNote}
             maxLength={MAX_NOTE_LENGTH}
+            editable={!readOnly}
             style={[styles.noteInput, { color: theme.text, borderColor: theme.border }]}
             returnKeyType="done"
             onSubmitEditing={handleSubmit}
@@ -249,24 +271,26 @@ export function ExpenseForm({ categories, initialValues, submitLabel, onSubmit, 
             </ThemedText>
           ) : null}
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={handleSubmit}
-            disabled={saving}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              { backgroundColor: theme.tint, opacity: pressed || saving ? 0.7 : 1 },
-            ]}>
-            {saving ? (
-              <ActivityIndicator color={theme.onTint} />
-            ) : (
-              <ThemedText type="smallBold" style={{ color: theme.onTint, fontSize: 16 }}>
-                {submitLabel}
-              </ThemedText>
-            )}
-          </Pressable>
+          {readOnly ? null : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleSubmit}
+              disabled={saving}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                { backgroundColor: theme.tint, opacity: pressed || saving ? 0.7 : 1 },
+              ]}>
+              {saving ? (
+                <ActivityIndicator color={theme.onTint} />
+              ) : (
+                <ThemedText type="smallBold" style={{ color: theme.onTint, fontSize: 16 }}>
+                  {submitLabel}
+                </ThemedText>
+              )}
+            </Pressable>
+          )}
 
-          {onDelete ? (
+          {onDelete && !readOnly ? (
             <Pressable
               accessibilityRole="button"
               onPress={onDelete}

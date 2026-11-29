@@ -202,3 +202,22 @@ export function donutPaths(values: readonly number[], options: DonutOptions): st
     ].join(' ');
   });
 }
+
+// ── Month-over-month ─────────────────────────────────────────────────────────
+
+export type MonthChange =
+  | { kind: 'no-previous' }
+  | { kind: 'same' }
+  | { kind: 'more' | 'less'; diffCents: number; percent: number };
+
+/** How this month's total compares with the previous month's. */
+export function compareMonths(currentCents: number, previousCents: number): MonthChange {
+  if (previousCents <= 0) return { kind: 'no-previous' };
+  const diff = currentCents - previousCents;
+  if (diff === 0) return { kind: 'same' };
+  return {
+    kind: diff > 0 ? 'more' : 'less',
+    diffCents: Math.abs(diff),
+    percent: Math.round((Math.abs(diff) / previousCents) * 100),
+  };
+}

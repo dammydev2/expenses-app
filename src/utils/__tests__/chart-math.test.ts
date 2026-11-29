@@ -1,6 +1,7 @@
 import type { CategoryTotal } from '@/db/repos/reports';
 import {
   columnPath,
+  compareMonths,
   daysElapsed,
   donutPaths,
   fillDailyTotals,
@@ -146,5 +147,14 @@ describe('donutPaths', () => {
 
   it('draws nothing when there is no data', () => {
     expect(donutPaths([0, 0], opts)).toEqual(['', '']);
+  });
+});
+
+describe('compareMonths', () => {
+  it('describes the change against the previous month', () => {
+    expect(compareMonths(124000, 110000)).toEqual({ kind: 'more', diffCents: 14000, percent: 13 });
+    expect(compareMonths(90000, 120000)).toEqual({ kind: 'less', diffCents: 30000, percent: 25 });
+    expect(compareMonths(5000, 5000)).toEqual({ kind: 'same' });
+    expect(compareMonths(5000, 0)).toEqual({ kind: 'no-previous' });
   });
 });

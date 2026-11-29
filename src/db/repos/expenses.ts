@@ -1,8 +1,9 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { assertMonthOpen } from '@/db/repos/months';
 import type { Expense, ExpenseInput, ExpenseWithCategory } from '@/db/types';
-import { isValidISODate, monthRange, nowTimestamp, type YearMonth } from '@/utils/dates';
+import { isValidISODate, monthOf, monthRange, nowTimestamp, type YearMonth } from '@/utils/dates';
 import { DEFAULT_CURRENCY, MAX_AMOUNT_CENTS } from '@/utils/money';
 
 export const MAX_NOTE_LENGTH = 200;
@@ -71,6 +72,7 @@ export async function getLastUsedCategoryId(db: SQLiteDatabase): Promise<string 
 
 export async function createExpense(db: SQLiteDatabase, input: ExpenseInput): Promise<string> {
   const data = normalizeInput(input);
+  await assertMonthOpen(db, monthOf(data.spentOn));
   const id = randomUUID();
   const now = nowTimestamp();
   await db.runAsync(
@@ -94,6 +96,11 @@ export async function updateExpense(
   input: ExpenseInput,
 ): Promise<void> {
   const data = normalizeInput(input);
+  const existing = await getExpense(db, id);
+  if (!existing) throw new Error('Expense not found.');
+  // Both the month it is in and the month it moves to must be open.
+  await assertMonthOpen(db, monthOf(existing.spentOn));
+  await assertMonthOpen(db, monthOf(data.spentOn));
   const result = await db.runAsync(
     `UPDATE expenses
      SET amount_cents = ?, category_id = ?, spent_on = ?, note = ?, updated_at = ?
@@ -110,6 +117,9 @@ export async function updateExpense(
 
 /** Soft delete: the row stays (for undo and future sync) but is hidden everywhere. */
 export async function deleteExpense(db: SQLiteDatabase, id: string): Promise<void> {
+  const existing = await getExpense(db, id);
+  if (!existing) return;
+  await assertMonthOpen(db, monthOf(existing.spentOn));
   const now = nowTimestamp();
   await db.runAsync(
     'UPDATE expenses SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
@@ -120,6 +130,12 @@ export async function deleteExpense(db: SQLiteDatabase, id: string): Promise<voi
 }
 
 export async function restoreExpense(db: SQLiteDatabase, id: string): Promise<void> {
+  const row = await db.getFirstAsync<{ spentOn: string }>(
+    'SELECT spent_on AS spentOn FROM expenses WHERE id = ?',
+    id,
+  );
+  if (!row) return;
+  await assertMonthOpen(db, monthOf(row.spentOn));
   await db.runAsync(
     'UPDATE expenses SET deleted_at = NULL, updated_at = ? WHERE id = ?',
     nowTimestamp(),

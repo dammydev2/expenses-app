@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { migrateDbIfNeeded } from '@/db/migrations';
+import { useNotificationObserver } from '@/hooks/use-notification-observer';
+import { configureNotifications } from '@/services/notifications';
 import { Colors } from '@/constants/theme';
 
 export const DATABASE_NAME = 'expenses.db';
@@ -14,11 +16,16 @@ export const DATABASE_NAME = 'expenses.db';
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 300, fade: true });
 
-/** Rendered as the provider's first child, which only mounts once the DB is ready. */
-function HideSplashWhenReady() {
+/**
+ * Rendered next to the navigator inside the provider, so it only mounts once the DB
+ * is ready and the navigator exists (needed before opening a screen from a notification).
+ */
+function AppReady() {
   useEffect(() => {
     SplashScreen.hide();
+    configureNotifications().catch((e) => console.warn('Notification setup failed', e));
   }, []);
+  useNotificationObserver();
   return null;
 }
 
@@ -40,7 +47,7 @@ export default function RootLayout() {
         databaseName={DATABASE_NAME}
         onInit={migrateDbIfNeeded}
         onError={handleDatabaseError}>
-        <HideSplashWhenReady />
+        <AppReady />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.background },
@@ -52,6 +59,8 @@ export default function RootLayout() {
           <Stack.Screen name="expense/new" options={{ title: 'Add expense' }} />
           <Stack.Screen name="expense/[id]" options={{ title: 'Edit expense' }} />
           <Stack.Screen name="summary" options={{ title: 'Summary' }} />
+          <Stack.Screen name="review/[month]" options={{ title: 'Review month' }} />
+          <Stack.Screen name="backup" options={{ title: 'Backup & export' }} />
         </Stack>
       </SQLiteProvider>
     </ThemeProvider>
