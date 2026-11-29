@@ -3,11 +3,18 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { DAILY_REMINDER_URL } from '@/services/daily-reminder';
 import { parseReviewUrl } from '@/services/month-reminder';
 
+/** Only these screens can be opened from a notification; any other URL is ignored. */
+function notificationTarget(value: unknown): string | null {
+  if (value === DAILY_REMINDER_URL) return DAILY_REMINDER_URL;
+  return parseReviewUrl(value);
+}
+
 /**
- * Opens the review screen when the user taps a month-end reminder, both when the tap
- * launched the app (last response) and while the app is running (listener).
+ * Opens the right screen when the user taps a reminder (month-end → review, daily → add
+ * expense), both when the tap launched the app (last response) and while it's running.
  */
 export function useNotificationObserver() {
   useEffect(() => {
@@ -16,8 +23,8 @@ export function useNotificationObserver() {
 
     function open(response: Notifications.NotificationResponse | null) {
       if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-      const url = parseReviewUrl(response.notification.request.content.data?.url);
-      if (url) router.push(url as `/review/${string}`);
+      const url = notificationTarget(response.notification.request.content.data?.url);
+      if (url) router.push(url as '/expense/new' | `/review/${string}`);
       Notifications.clearLastNotificationResponseAsync().catch(() => {});
     }
 

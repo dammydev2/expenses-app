@@ -167,6 +167,13 @@ export default function HomeScreen() {
                 onPress={() => router.push('/backup')}>
                 <MaterialCommunityIcons name="backup-restore" size={24} color={theme.text} />
               </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                hitSlop={12}
+                onPress={() => router.push('/settings')}>
+                <MaterialCommunityIcons name="cog-outline" size={24} color={theme.text} />
+              </Pressable>
             </View>
           ),
         }}
@@ -253,7 +260,7 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.four,
+    gap: Spacing.three + Spacing.one,
   },
   header: {
     paddingHorizontal: Spacing.three,

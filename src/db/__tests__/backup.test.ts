@@ -10,8 +10,9 @@ import {
   setLastBackupAt,
 } from '@/db/repos/backup';
 import { listActiveCategories } from '@/db/repos/categories';
-import { createExpense, deleteExpense, listExpensesForMonth } from '@/db/repos/expenses';
+import { createExpense, deleteExpense, hasExpenseOn, listExpensesForMonth } from '@/db/repos/expenses';
 import { closeMonth, getMonthClosure, isMonthLocked } from '@/db/repos/months';
+import { getSettings, setSettings } from '@/db/repos/settings';
 import { buildBackup, parseBackup } from '@/services/backup-format';
 import { createTestDb } from '@/test-utils/test-db';
 
@@ -108,5 +109,25 @@ describe('listExpensesForCsv', () => {
       ['2026-10-20', 4000, 'Fuel / Car'],
       ['2026-11-05', 1250, 'Groceries'],
     ]);
+  });
+});
+
+describe('settings and daily-reminder queries', () => {
+  it('stores and overwrites settings, and they travel with a backup', async () => {
+    const db = await freshDb();
+    await setSettings(db, { daily_reminder_enabled: '0', daily_reminder_time: '20:30' });
+    await setSettings(db, { daily_reminder_time: '21:15' });
+    expect(await getSettings(db)).toMatchObject({ daily_reminder_enabled: '0', daily_reminder_time: '21:15' });
+
+    const target = await freshDb();
+    await replaceAllData(target, parseBackup(await exportText(db)).data);
+    expect(await getSettings(target)).toMatchObject({ daily_reminder_time: '21:15' });
+  });
+
+  it('knows whether a day has a live expense', async () => {
+    const db = await populatedDb();
+    expect(await hasExpenseOn(db, '2026-11-05')).toBe(true);
+    expect(await hasExpenseOn(db, '2026-11-02')).toBe(false); // only a deleted one
+    expect(await hasExpenseOn(db, '2026-11-06')).toBe(false);
   });
 });

@@ -8,7 +8,7 @@ import { listActiveCategories } from '@/db/repos/categories';
 import { createExpense, getLastUsedCategoryId } from '@/db/repos/expenses';
 import type { Category, ExpenseInput } from '@/db/types';
 import {
-  refreshMonthEndReminder,
+  refreshReminders,
   requestNotificationPermissionIfUndecided,
 } from '@/services/notifications';
 import { isValidISODate, todayISO } from '@/utils/dates';
@@ -38,7 +38,7 @@ export default function NewExpenseScreen() {
     router.back();
     // A sensible moment to ask: the user has just started tracking. Asked at most once.
     requestNotificationPermissionIfUndecided()
-      .then((granted) => (granted ? refreshMonthEndReminder(db) : undefined))
+      .then((granted) => (granted ? refreshReminders(db) : undefined))
       .catch((e) => console.warn('Notification setup failed', e));
   }
 

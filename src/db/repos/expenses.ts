@@ -142,3 +142,12 @@ export async function restoreExpense(db: SQLiteDatabase, id: string): Promise<vo
     id,
   );
 }
+
+/** Whether any (non-deleted) expense is dated `day`. Drives the daily reminder. */
+export async function hasExpenseOn(db: SQLiteDatabase, day: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ found: number }>(
+    'SELECT EXISTS (SELECT 1 FROM expenses WHERE deleted_at IS NULL AND spent_on = ?) AS found',
+    day,
+  );
+  return row?.found === 1;
+}

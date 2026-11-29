@@ -23,7 +23,7 @@ import {
   type BackupSummary,
 } from '@/services/backup-format';
 import { buildExpensesCsv } from '@/services/expense-csv';
-import { refreshMonthEndReminder } from '@/services/notifications';
+import { refreshReminders } from '@/services/notifications';
 import { writeAndShare } from '@/services/share-file';
 import { undoDeleteStore } from '@/stores/undo-delete';
 import { toISODate } from '@/utils/dates';
@@ -85,7 +85,7 @@ function snapshotFile(): File {
 /** Things that hold data from before the restore and must be reset afterwards. */
 async function afterDataReplaced(db: SQLiteDatabase) {
   undoDeleteStore.set(null);
-  await refreshMonthEndReminder(db).catch((e) => console.warn('Could not reschedule reminder', e));
+  await refreshReminders(db).catch((e) => console.warn('Could not reschedule reminders', e));
 }
 
 /** Replace all data with `backup`, keeping the current data so the restore can be undone. */

@@ -61,6 +61,7 @@ export default function RootLayout() {
           <Stack.Screen name="summary" options={{ title: 'Summary' }} />
           <Stack.Screen name="review/[month]" options={{ title: 'Review month' }} />
           <Stack.Screen name="backup" options={{ title: 'Backup & export' }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         </Stack>
       </SQLiteProvider>
     </ThemeProvider>

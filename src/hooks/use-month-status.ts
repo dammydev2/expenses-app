@@ -7,13 +7,14 @@ import {
   getUnreviewedPreviousMonth,
   type MonthClosure,
 } from '@/db/repos/months';
-import { refreshMonthEndReminder } from '@/services/notifications';
+import { refreshReminders } from '@/services/notifications';
 import type { YearMonth } from '@/utils/dates';
 
 /**
  * For the home screen: whether the viewed month is closed, and whether last month
- * still needs reviewing. Also keeps the month-end reminder's amount up to date,
- * since the home screen regains focus after every add / edit / delete.
+ * still needs reviewing. Also keeps the reminders up to date (the month-end amount, and
+ * skipping today's daily reminder once today has an expense), since the home screen
+ * regains focus after every add / edit / delete.
  */
 export function useMonthStatus(month: YearMonth) {
   const db = useSQLiteContext();
@@ -32,7 +33,7 @@ export function useMonthStatus(month: YearMonth) {
   useFocusEffect(
     useCallback(() => {
       reload();
-      refreshMonthEndReminder(db).catch((e) => console.warn('Could not schedule reminder', e));
+      refreshReminders(db).catch((e) => console.warn('Could not schedule reminders', e));
     }, [reload, db]),
   );
 
