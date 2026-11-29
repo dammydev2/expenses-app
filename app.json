@@ -45,7 +45,13 @@
           "color": "#1C6FD1"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow $(PRODUCT_NAME) to use Face ID to unlock your expenses."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

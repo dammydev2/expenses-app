@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 
+import { useAppLock } from '@/components/app-lock';
 import { ExpenseForm, type ExpenseFormValues } from '@/components/expense-form';
 import { listActiveCategories } from '@/db/repos/categories';
 import { createExpense, getLastUsedCategoryId } from '@/db/repos/expenses';
@@ -15,6 +16,7 @@ import { isValidISODate, todayISO } from '@/utils/dates';
 
 export default function NewExpenseScreen() {
   const db = useSQLiteContext();
+  const { offerOnce } = useAppLock();
   const params = useLocalSearchParams<{ date?: string }>();
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [initialValues, setInitialValues] = useState<ExpenseFormValues | null>(null);
@@ -46,6 +48,8 @@ export default function NewExpenseScreen() {
     requestNotificationPermissionIfUndecided()
       .then((granted) => (granted ? refreshReminders(db) : undefined))
       .catch((e) => console.warn('Notification setup failed', e));
+    // After a few expenses there's something worth protecting: offer the app lock, once.
+    offerOnce().catch((e) => console.warn('App lock offer failed', e));
   }
 
   if (!categories || !initialValues) return <ActivityIndicator style={styles.loading} />;

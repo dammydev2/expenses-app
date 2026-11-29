@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppLockSettings } from '@/components/app-lock-settings';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getSettings, setSettings } from '@/db/repos/settings';
@@ -177,6 +178,8 @@ export default function SettingsScreen() {
           {notice}
         </ThemedText>
       ) : null}
+
+      {Platform.OS !== 'web' ? <AppLockSettings /> : null}
 
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
         DATA

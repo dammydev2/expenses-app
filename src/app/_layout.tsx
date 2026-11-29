@@ -4,6 +4,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { AppLockProvider } from '@/components/app-lock';
 import { migrateDbIfNeeded } from '@/db/migrations';
 import { useNotificationObserver } from '@/hooks/use-notification-observer';
 import { configureNotifications } from '@/services/notifications';
@@ -47,25 +48,28 @@ export default function RootLayout() {
         databaseName={DATABASE_NAME}
         onInit={migrateDbIfNeeded}
         onError={handleDatabaseError}>
-        <AppReady />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.text,
-            headerShadowVisible: false,
-            contentStyle: { backgroundColor: colors.background },
-          }}>
-          <Stack.Screen name="index" options={{ title: 'Expenses' }} />
-          <Stack.Screen name="expense/new" options={{ title: 'Add expense' }} />
-          <Stack.Screen name="expense/[id]" options={{ title: 'Edit expense' }} />
-          <Stack.Screen name="summary" options={{ title: 'Summary' }} />
-          <Stack.Screen name="review/[month]" options={{ title: 'Review month' }} />
-          <Stack.Screen name="backup" options={{ title: 'Backup & export' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-          <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />
-          <Stack.Screen name="categories/new" options={{ title: 'New category' }} />
-          <Stack.Screen name="categories/[id]" options={{ title: 'Edit category' }} />
-        </Stack>
+        {/* Covers the app with the lock screen when the app lock is on (off by default). */}
+        <AppLockProvider>
+          <AppReady />
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.background },
+              headerTintColor: colors.text,
+              headerShadowVisible: false,
+              contentStyle: { backgroundColor: colors.background },
+            }}>
+            <Stack.Screen name="index" options={{ title: 'Expenses' }} />
+            <Stack.Screen name="expense/new" options={{ title: 'Add expense' }} />
+            <Stack.Screen name="expense/[id]" options={{ title: 'Edit expense' }} />
+            <Stack.Screen name="summary" options={{ title: 'Summary' }} />
+            <Stack.Screen name="review/[month]" options={{ title: 'Review month' }} />
+            <Stack.Screen name="backup" options={{ title: 'Backup & export' }} />
+            <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+            <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />
+            <Stack.Screen name="categories/new" options={{ title: 'New category' }} />
+            <Stack.Screen name="categories/[id]" options={{ title: 'Edit category' }} />
+          </Stack>
+        </AppLockProvider>
       </SQLiteProvider>
     </ThemeProvider>
   );

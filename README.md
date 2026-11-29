@@ -53,6 +53,7 @@ All data is stored **on the device** in SQLite. There is no account, no server, 
 | Monthly summary | Total spent, donut chart by category, bar chart by day, ranked category list with amounts and percentages |
 | Month-end notification | Local notification on the 1st of each month, linking to that month's review |
 | Daily reminder | Pop-up at a time you choose (10:00 PM by default) if you haven't added an expense for that day; tap to add one. Settings → Daily reminder |
+| App lock | Optional (off by default): asks for the phone's fingerprint, face or screen lock when the app opens and after 3 minutes away (or immediately / 1 / 5 min). Settings → Security |
 | Your own categories | Add, rename, recolour, change the icon, reorder and hide categories (e.g. split Utilities into Water and Electricity). Settings → Categories, or **Edit** next to *Category* on Add expense |
 | Close month | Marks a month as reviewed, stores a total snapshot, and optionally locks edits (can be unlocked) |
 | Export | CSV export (for spreadsheets) and a full JSON backup, through the share sheet (Drive, email, files…) |
@@ -229,6 +230,22 @@ A pop-up in the evening if nothing has been logged for the day. Set it up in **S
 - **Tap → Add expense** (`/expense/new`, dated today). The tap handler only opens `/expense/new` and `/review/YYYY-MM`.
 - Settings live in the `settings` table (`daily_reminder_enabled`, `daily_reminder_time` as `HH:MM`) and are included in backups. A broken value falls back to the default.
 - If notifications are blocked, Settings shows a warning that opens the phone's app settings. In development builds there's a *Dev only: send the daily reminder in 10 s* link.
+
+---
+
+## App lock
+
+Off by default; turn it on in **Settings → Security**. It's offered once, after the 5th saved expense.
+
+- **Uses the phone's own unlock** (`expo-local-authentication`): fingerprint or face, falling back to the phone's PIN, pattern or passcode, so a failed fingerprint never locks you out. The app never sees or stores a secret. Turning it on or off asks for the unlock first.
+- **When it asks:** every app start, and when the app comes back after being in the background for the chosen time (**3 minutes** by default; Immediately, 1 or 5 minutes). Pure rules in `src/services/app-lock.ts` (tested); the lock screen and AppState handling in `src/components/app-lock.tsx`, which wraps the navigator in `_layout.tsx`.
+- Screens keep running under the lock screen, so tapping a reminder opens its screen behind the lock.
+- The prompt itself can send the app to the background (iOS passcode, Android's PIN screen on older versions); those moments are ignored so unlocking never re-locks.
+- **If the phone's screen lock is removed** while the app lock is on, the app can't ask for it, so it turns the app lock off and says so.
+- **App switcher:** iOS blurs the app while the lock is on (`enableAppSwitcherProtectionAsync`). Android can only blank the preview with `FLAG_SECURE`, which also blocks screenshots, so it's a separate switch: *Hide in recent apps* (off by default).
+- **Limits:** this protects the screen, not the database file, and not backup/CSV files once shared.
+- Settings keys: `app_lock_enabled`, `app_lock_timeout_seconds`, `hide_in_recents`, `app_lock_offered`. They are part of backups, so restoring a backup also restores the lock setting (applied on the next app start).
+- Needs a development build (native modules `expo-local-authentication`, `expo-screen-capture`); Face ID doesn't work in Expo Go.
 
 ---
 
@@ -417,7 +434,7 @@ Before publishing on Google Play, you'll need a developer account (one-time fee)
 
 - **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), `csv.ts`, `xlsx.ts` (zip parts, escaping, formulas, styles), the month statement (Excel sheets and PDF HTML), the backup format and validation (`backup-format.ts`), and the report aggregations. Most of the bugs that matter will be in these.
 - **Repository tests** run the real migrations and SQL against an in-memory SQLite database (Node's `node:sqlite`, wrapped to look like expo-sqlite in `src/test-utils/test-db.ts`). The backup tests export a populated database, restore it into a fresh one and check every row matches, and check that a failed restore changes nothing.
-- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); add a category, rename one, reorder them and hide one that has expenses (check old expenses and the Summary still show it); send both dev test reminders and tap them (month-end → Review, daily → Add expense); add an expense today and check today's daily reminder is cancelled; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet; export a month to Excel and PDF and check the totals match the Summary.
+- **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); turn the app lock on, leave the app for 3+ minutes and come back (and cancel the prompt once); add a category, rename one, reorder them and hide one that has expenses (check old expenses and the Summary still show it); send both dev test reminders and tap them (month-end → Review, daily → Add expense); add an expense today and check today's daily reminder is cancelled; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet; export a month to Excel and PDF and check the totals match the Summary.
 
 ---
 
