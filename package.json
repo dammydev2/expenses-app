@@ -60,7 +60,8 @@
     "lint": "expo lint",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "icons": "node assets/source/generate-icons.mjs"
+    "icons": "node assets/source/generate-icons.mjs",
+    "privacy": "node scripts/build-privacy-page.mjs"
   },
   "private": true,
   "jest": {

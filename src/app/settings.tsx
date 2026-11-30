@@ -223,6 +223,29 @@ export default function SettingsScreen() {
         <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
       </Pressable>
 
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionLabel}>
+        ABOUT
+      </ThemedText>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/about')}
+        style={({ pressed }) => [
+          styles.card,
+          styles.row,
+          { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
+        ]}>
+        <MaterialCommunityIcons name="shield-lock-outline" size={24} color={theme.text} />
+        <View style={styles.flex}>
+          <ThemedText type="smallBold" style={styles.rowTitle}>
+            About & privacy
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Where your data is kept, backups, and contact
+          </ThemedText>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={theme.textSecondary} />
+      </Pressable>
+
       {__DEV__ && Platform.OS !== 'web' ? (
         <Pressable
           accessibilityRole="button"

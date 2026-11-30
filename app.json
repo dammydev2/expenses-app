@@ -15,7 +15,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.dammydev2.expensetracker"
+      "package": "com.dammydev2.expensetracker",
+      "allowBackup": false
     },
     "web": {
       "output": "server",
