@@ -22,17 +22,21 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   addDays,
   formatLongDate,
+  formatMonthLabel,
+  lastDayOfMonth,
   parseISODate,
   toISODate,
   todayISO,
   type ISODate,
+  type YearMonth,
 } from '@/utils/dates';
 import { centsToInputString, currencySymbol, parseAmountToCents } from '@/utils/money';
 
 export type ExpenseFormValues = {
   amountCents?: number;
   categoryId: string | null;
-  spentOn: ISODate;
+  /** null: no date yet, the user must pick one (adding to a past month). */
+  spentOn: ISODate | null;
   note?: string | null;
 };
 
@@ -42,6 +46,8 @@ type Props = {
   submitLabel: string;
   onSubmit: (input: ExpenseInput) => Promise<void>;
   onDelete?: () => void;
+  /** With no date yet: the month the calendar opens on and the date button names. */
+  pickerMonth?: YearMonth;
   /** Show the expense without allowing changes (e.g. its month is closed). */
   readOnly?: boolean;
 };
@@ -52,6 +58,7 @@ export function ExpenseForm({
   submitLabel,
   onSubmit,
   onDelete,
+  pickerMonth,
   readOnly = false,
 }: Props) {
   const theme = useTheme();
@@ -70,11 +77,18 @@ export function ExpenseForm({
 
   const amountCents = parseAmountToCents(amountText);
 
+  // With no date chosen yet, the calendar opens on pickerMonth (its last day, never after today).
+  const pickerStart =
+    spentOn ??
+    (pickerMonth && lastDayOfMonth(pickerMonth) < today ? lastDayOfMonth(pickerMonth) : today);
+  const customDate = spentOn !== null && spentOn !== today && spentOn !== yesterday;
+
   function openDatePicker() {
     if (readOnly) return;
+    if (error) setError(null);
     if (Platform.OS === 'android') {
       DateTimePickerAndroid.open({
-        value: parseISODate(spentOn),
+        value: parseISODate(pickerStart),
         mode: 'date',
         maximumDate: new Date(),
         onValueChange: (_event, date) => setSpentOn(toISODate(date)),
@@ -95,6 +109,10 @@ export function ExpenseForm({
       setError('Choose a category');
       return;
     }
+    if (!spentOn) {
+      setError('Pick the date of this expense');
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
@@ -105,6 +123,10 @@ export function ExpenseForm({
     }
   }
 
+  const pickLabel = pickerMonth
+    ? `Pick a date in ${formatMonthLabel(pickerMonth).split(' ')[0]}…`
+    : 'Pick date…';
+
   const dateChip = (label: string, value: ISODate) => {
     const selected = spentOn === value;
     return (
@@ -113,7 +135,10 @@ export function ExpenseForm({
         accessibilityRole="button"
         accessibilityState={{ selected, disabled: readOnly }}
         disabled={readOnly}
-        onPress={() => setSpentOn(value)}
+        onPress={() => {
+          setSpentOn(value);
+          if (error) setError(null);
+        }}
         style={[
           styles.chip,
           { borderColor: selected ? theme.tint : theme.border },
@@ -235,26 +260,30 @@ export function ExpenseForm({
             {dateChip('Yesterday', yesterday)}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Date: ${formatLongDate(spentOn)}. Change date`}
+              accessibilityLabel={
+                spentOn ? `Date: ${formatLongDate(spentOn)}. Change date` : pickLabel
+              }
               disabled={readOnly}
               onPress={openDatePicker}
               style={[
                 styles.chip,
                 {
                   borderColor:
-                    spentOn !== today && spentOn !== yesterday ? theme.tint : theme.border,
+                    customDate || spentOn === null
+                      ? spentOn === null && error
+                        ? theme.danger
+                        : theme.tint
+                      : theme.border,
                 },
               ]}>
               <ThemedText type="small">
-                {spentOn !== today && spentOn !== yesterday
-                  ? formatLongDate(spentOn)
-                  : 'Pick date…'}
+                {customDate ? formatLongDate(spentOn) : spentOn === null ? pickLabel : 'Pick date…'}
               </ThemedText>
             </Pressable>
           </View>
           {Platform.OS === 'ios' && showIosPicker ? (
             <DateTimePicker
-              value={parseISODate(spentOn)}
+              value={parseISODate(pickerStart)}
               mode="date"
               display="inline"
               maximumDate={new Date()}

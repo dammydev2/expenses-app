@@ -9,12 +9,17 @@ import { listActiveCategories } from '@/db/repos/categories';
 import { createExpense, getLastUsedCategoryId } from '@/db/repos/expenses';
 import type { Category, ExpenseInput } from '@/db/types';
 import { nudgeNotificationsAfterSave } from '@/services/notifications';
-import { isValidISODate, todayISO } from '@/utils/dates';
+import { currentMonth, isValidYearMonth, todayISO } from '@/utils/dates';
 
 export default function NewExpenseScreen() {
   const db = useSQLiteContext();
   const { offerOnce } = useAppLock();
-  const params = useLocalSearchParams<{ date?: string }>();
+  const params = useLocalSearchParams<{ month?: string }>();
+  // Adding from a past month: the date starts empty and the calendar opens on that month.
+  const pastMonth =
+    params.month && isValidYearMonth(params.month) && params.month < currentMonth()
+      ? params.month
+      : undefined;
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [initialValues, setInitialValues] = useState<ExpenseFormValues | null>(null);
 
@@ -27,15 +32,16 @@ export default function NewExpenseScreen() {
           listActiveCategories(db),
           getLastUsedCategoryId(db),
         ]);
-        const date = params.date && isValidISODate(params.date) && params.date <= todayISO()
-          ? params.date
-          : todayISO();
         setCategories(cats);
         setInitialValues(
-          (current) => current ?? { categoryId: lastCategoryId ?? cats[0]?.id ?? null, spentOn: date },
+          (current) =>
+            current ?? {
+              categoryId: lastCategoryId ?? cats[0]?.id ?? null,
+              spentOn: pastMonth ? null : todayISO(),
+            },
         );
       })();
-    }, [db, params.date]),
+    }, [db, pastMonth]),
   );
 
   async function handleSubmit(input: ExpenseInput) {
@@ -58,6 +64,7 @@ export default function NewExpenseScreen() {
     <ExpenseForm
       categories={categories}
       initialValues={initialValues}
+      pickerMonth={pastMonth}
       submitLabel="Add expense"
       onSubmit={handleSubmit}
     />

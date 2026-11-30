@@ -16,13 +16,7 @@ import { useMonthExpenses } from '@/hooks/use-month-expenses';
 import { useMonthStatus } from '@/hooks/use-month-status';
 import { useTheme } from '@/hooks/use-theme';
 import { undoDeleteStore, useDeletedExpense } from '@/stores/undo-delete';
-import {
-  currentMonth,
-  defaultDateForMonth,
-  formatDayHeader,
-  formatMonthLabel,
-  type ISODate,
-} from '@/utils/dates';
+import { currentMonth, formatDayHeader, formatMonthLabel, type ISODate } from '@/utils/dates';
 import { formatCents, sumCents } from '@/utils/money';
 
 type DaySection = { day: ISODate; total: number; data: ExpenseWithCategory[] };
@@ -78,7 +72,11 @@ export default function HomeScreen() {
   }
 
   function addExpense() {
-    router.push({ pathname: '/expense/new', params: { date: defaultDateForMonth(month) } });
+    // A past month: no date yet; the calendar opens on that month for the user to pick a day.
+    router.push({
+      pathname: '/expense/new',
+      params: month < currentMonth() ? { month } : {},
+    });
   }
 
   const monthName = formatMonthLabel(month).split(' ')[0];

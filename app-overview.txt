@@ -1,0 +1,170 @@
+EXPENSE TRACKER: WHAT THE APP DOES AND HOW IT WORKS
+====================================================
+
+IN ONE SENTENCE
+---------------
+Expense Tracker is a simple, private app for writing down what you spend each day and
+looking back at it month by month. Everything stays on your phone.
+
+
+1. THE IDEA
+-----------
+- You note each purchase as it happens: how much, what it was for, and when.
+- The app adds it all up for you, by day, by category and by month.
+- At the end of each month it reminds you to look back at where the money went and
+  "close" the month, like balancing a notebook.
+- There is no account to create, no sign-in, and no internet needed.
+
+
+2. FIRST TIME YOU OPEN IT
+-------------------------
+- A welcome screen explains, in plain words, how your data is kept:
+    * Your data stays on this phone. Nothing is sent to anyone.
+    * If you lose the phone, uninstall the app or clear its data, your expenses are gone.
+    * Making backups is up to you (the app helps you do it).
+- You can read the full privacy notice right there.
+- You tap "Got it" to start. Until you do, the welcome screen shows every time you open
+  the app.
+- The app comes with a ready-made list of categories (Groceries, Fuel/Car, Transport, Rent,
+  Utilities, Eating out, Health, Shopping, Entertainment, Subscriptions, Other), so you
+  can start straight away.
+
+
+3. ADDING AN EXPENSE
+--------------------
+- Tap the + button on the home screen.
+- Type the amount (the number keypad opens by itself).
+- Pick a category. The one you used last is already selected.
+- The date is today by default; you can pick an earlier day if you forgot to log something.
+- Add a note if you like (for example "Lidl" or "gift").
+- Save. It takes a few seconds.
+  Example: 65.00 euro, Fuel/Car, 23 November.
+
+
+4. THE HOME SCREEN (THIS MONTH'S LIST)
+--------------------------------------
+- Shows how much you have spent this month.
+- Lists your expenses grouped by day, with a total for each day.
+- Arrows let you move to previous months (and back).
+- Tap any expense to change it or delete it.
+- If you delete one by mistake, an "Undo" button appears for a moment to bring it back.
+
+
+5. SEEING WHERE THE MONEY WENT (SUMMARY)
+----------------------------------------
+- A ring chart showing how your spending splits between categories.
+- A bar chart showing how much you spent on each day of the month
+  (tap or slide along it to see a particular day).
+- A ranked list of categories with the amount and percentage of each.
+
+
+6. YOUR OWN CATEGORIES
+----------------------
+- The list of categories is yours to change. You can:
+    * add new ones (for example split "Utilities" into "Water" and "Electricity"),
+    * rename them,
+    * choose a colour and an icon for each,
+    * change the order they appear in,
+    * hide ones you don't use.
+- Hiding a category doesn't touch your past expenses: they keep their category and still
+  count in your totals. A hidden category can be brought back at any time.
+- A category that was never used can be deleted completely.
+- You can get to this from Settings, or from the "Edit" link next to Category when
+  adding an expense.
+
+
+7. REMINDERS (NOTIFICATIONS)
+----------------------------
+Daily reminder
+- In the evening (10 pm by default, you can choose another time), if you haven't added
+  anything that day, the app reminds you: "Log today's spending".
+- If you have already added something that day, you get no reminder.
+- Tapping the reminder takes you straight to "Add expense".
+- You can turn it off or change the time in Settings.
+
+Month-end reminder
+- On the 1st of each month at 9 am, a reminder tells you last month is over, with the total,
+  for example: "October is over: you spent 1,240 euro. Tap to review."
+- Tapping it opens that month's review.
+
+Asking permission
+- The app asks to send notifications after you save your first expense, not when you first
+  open it.
+- If you say no, the app asks once more later (after a few expenses), explaining what
+  you would miss. After that it doesn't ask again. You can still turn them on in Settings.
+- The app never sends notifications from the internet; the phone itself shows them at
+  the right time.
+
+
+8. REVIEWING AND CLOSING A MONTH
+--------------------------------
+- When a month has ended, you can open its review: total spent, the charts and the
+  category breakdown.
+- When you're happy the figures are right, you "close" the month.
+- Closing locks that month's expenses so they can't be changed or deleted by accident.
+- You can reopen a closed month if you need to fix something, then close it again.
+- If you forget, the home screen gently reminds you that last month isn't closed yet.
+
+
+9. REPORTS FOR ANY MONTH
+------------------------
+- From a month's summary or review you can produce:
+    * an Excel spreadsheet (all expenses, plus totals by category), or
+    * a PDF report (a tidy printable page with the figures).
+- You then choose where it goes: save it to Google Drive, email it, send it in a chat,
+  keep it in your files, and so on.
+
+
+10. BACKUP, RESTORE AND EXPORT
+------------------------------
+Because everything lives only on your phone, the app makes it easy to keep a copy:
+- Save backup: creates one file with all your data (expenses, categories, closed months,
+  settings). You choose where to keep it, for example Google Drive or an email to yourself.
+- Restore: on a new phone (or after reinstalling), pick that backup file and all your
+  data comes back. You see a preview first, and you can undo straight after.
+- Export to a spreadsheet: a CSV file of all your expenses, which opens in Excel or
+  Google Sheets.
+- Important: backup files aren't password-protected, so keep them somewhere private.
+
+
+11. APP LOCK (OPTIONAL)
+-----------------------
+- Because the app holds financial information, you can lock it.
+- When it's on, the app asks for your fingerprint, face, or phone PIN/pattern when it opens.
+- You choose how long the app can sit in the background before it asks again: right away,
+  1 minute, 3 minutes (default) or 5 minutes.
+- On Android you can also hide the app's contents in the "recent apps" screen.
+- It's off by default. After you have added a few expenses the app suggests turning it on,
+  once.
+- The app never sees your fingerprint, face or PIN. The phone checks them and only tells
+  the app "yes, it's you" or "no".
+
+
+12. PRIVACY IN SHORT
+--------------------
+- No account, no server, no cloud, no ads, no tracking, no analytics.
+- The developer never receives or sees any of your data.
+- Your data is gone if the phone is lost, broken, reset, or the app is uninstalled or its
+  data cleared, unless you made a backup.
+- Android's automatic cloud backup is switched off for this app, so your data only leaves
+  the phone if you choose to back it up or export it.
+- The full privacy notice is in the app (Settings > About & privacy) and online.
+
+
+13. SETTINGS AT A GLANCE
+------------------------
+- Security: app lock on/off, lock timing, hide in recent apps (Android).
+- Daily reminder: on/off and time.
+- Categories: add, edit, reorder, hide.
+- Backup & export: save backup, restore, export to spreadsheet.
+- About & privacy: app version, privacy notice, contact.
+
+
+14. A TYPICAL MONTH
+-------------------
+1. During the month: add each expense when you pay (a few seconds each).
+2. Most evenings: if you forgot, the 10 pm reminder nudges you.
+3. Anytime: open the summary to see where the money is going.
+4. On the 1st: the reminder tells you how much you spent last month. Open the review,
+   check it, and close the month.
+5. Now and then: save a backup to Google Drive or email it to yourself.

@@ -65,15 +65,6 @@ export function lastDayOfMonth(month: YearMonth): ISODate {
   return addDays(monthRange(month).end, -1);
 }
 
-/**
- * Sensible default date for a new expense while viewing `month`:
- * today for the current month, otherwise the last day of that month.
- */
-export function defaultDateForMonth(month: YearMonth, now = new Date()): ISODate {
-  const today = todayISO(now);
-  return monthOf(today) === month ? today : lastDayOfMonth(month);
-}
-
 /** 'YYYY-MM' → "November 2026" (localized). */
 export function formatMonthLabel(month: YearMonth, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(

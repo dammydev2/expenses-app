@@ -2,7 +2,6 @@ import {
   addDays,
   addMonths,
   currentMonth,
-  defaultDateForMonth,
   formatDayHeader,
   formatMonthLabel,
   isValidISODate,
@@ -62,11 +61,6 @@ describe('day and month arithmetic', () => {
     expect(lastDayOfMonth('2026-02')).toBe('2026-02-28');
     expect(lastDayOfMonth('2028-02')).toBe('2028-02-29');
     expect(monthOf('2026-11-23')).toBe('2026-11');
-  });
-
-  it('picks a default date for a month', () => {
-    expect(defaultDateForMonth('2026-11', NOW)).toBe('2026-11-23');
-    expect(defaultDateForMonth('2026-10', NOW)).toBe('2026-10-31');
   });
 });
 
