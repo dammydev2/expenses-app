@@ -286,9 +286,9 @@ Everything lives in SQLite on the phone, so the **Backup & export** screen (the 
 
 | Action | What it does |
 |---|---|
-| **Save backup** | Writes every row (categories incl. archived, expenses incl. soft-deleted, closed months, settings) to `expense-tracker-backup-YYYY-MM-DD.json` and opens the share sheet. Records `last_backup_at` in `settings`. |
+| **Save backup** | Writes every row (categories incl. archived, expenses incl. soft-deleted, closed months, settings) to `expense-tracker-backup-YYYY-MM-DD.json` and opens the share sheet. Records `last_backup_at` in `settings`. With **Protect with a password** on, the file is encrypted first and named `…-protected.json`. |
 | **Export CSV** | Live expenses, oldest first: `Date, Month, Category, Amount, Currency, Note`. For spreadsheets only, it can't be restored. |
-| **Choose backup file** | Picks a `.json`, validates all of it, shows what's inside (date, expense count, date range), and asks before replacing anything. |
+| **Choose backup file** | Picks a `.json`, validates all of it, shows what's inside (date, expense count, date range), and asks before replacing anything. A protected file asks for its password first. |
 | **Undo restore** | Shown after a restore. Puts back the data the restore replaced. **Keep** deletes that copy. |
 
 ```
@@ -300,12 +300,18 @@ Backup file (formatVersion 1)
 
 - **The format is separate from the schema.** `formatVersion` only changes when the file layout changes, and `parseBackup()` must keep reading every older version. A schema migration doesn't change old backups.
 - **Restore validates first, then replaces.** `parseBackup()` (`src/services/backup-format.ts`) checks types, integer cents within limits, real dates, unique ids, and that every expense's category exists. Nothing reaches the database unless the whole file passes. Errors are written for the user ("This backup is damaged: expense 12 has an invalid amount.").
+- **Password-protected backups** (`src/services/backup-crypto.ts`, optional, off by default). The backup JSON is wrapped in an envelope: scrypt (N=2^15, r=8, p=1, 16-byte random salt) turns the password into a 256-bit key, and AES-256-GCM (12-byte random nonce) encrypts it. The header (format, version, scrypt settings, nonce) is authenticated as GCM additional data, so it can't be weakened without decryption failing. A wrong password and a changed file both fail the GCM check. The key comes only from the password, so the file opens on any phone. The password is never stored and can't be recovered. Pure JavaScript (`@noble/ciphers`, `@noble/hashes`, both ESM, hence `@noble` in Jest's `transformIgnorePatterns`); randomness comes from `expo-crypto`. The scrypt settings are stored in the file, so they can be raised later without breaking old backups.
+  ```
+  { "format": "expense-tracker-backup-encrypted", "formatVersion": 1,
+    "kdf": { "name": "scrypt", "salt": "<base64>", "N": 32768, "r": 8, "p": 1 },
+    "cipher": "aes-256-gcm", "nonce": "<base64>", "data": "<base64 ciphertext + tag>" }
+  ```
 - **Restore is all or nothing.** `replaceAllData()` deletes and re-inserts inside `withExclusiveTransactionAsync`, with prepared statements. If any insert fails, the database stays as it was. Closed months come back closed; the month lock doesn't apply to a restore.
 - **Replace, not merge.** Restoring is for a wiped or new phone. Merging two phones' data belongs with sync (Phase 8).
 - **Undo:** just before restoring, the current data is written to `before-restore.json` in the app's private document folder.
 - **Files are private and short-lived.** Exports are written to `cache/exports/`, which is emptied before each export. The picker's cached copy is deleted after reading.
 - **CSV safety:** text starting with `=`, `+`, `-`, `@` is prefixed with `'` so a note can't run as a spreadsheet formula. The file has a UTF-8 BOM so Excel shows `€` correctly. Amounts use a dot (`65.50`).
-- **Android auto-backup** (on by default in Expo apps) may also copy the database to the user's Google account. Don't rely on it: the user has to turn it on, it has a size limit, and it only restores when the app is installed again (or during a new phone's setup).
+- **Android auto-backup** is turned off (`android.allowBackup: false` in `app.json`), so the database never goes to the user's Google account without them choosing to.
 - **Not on web:** the screen says so. The share sheet can't share local files there.
 
 ---
@@ -446,7 +452,7 @@ Before publishing on Google Play, you'll need a developer account (one-time fee)
 
 ## Testing
 
-- **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), `csv.ts`, `xlsx.ts` (zip parts, escaping, formulas, styles), the month statement (Excel sheets and PDF HTML), the backup format and validation (`backup-format.ts`), and the report aggregations. Most of the bugs that matter will be in these.
+- **Unit tests (Jest)** for `money.ts`, `dates.ts`, `chart-math.ts` (slices, axis ticks, SVG paths), `csv.ts`, `xlsx.ts` (zip parts, escaping, formulas, styles), the month statement (Excel sheets and PDF HTML), the backup format and validation (`backup-format.ts`), password-protected backups (`backup-crypto.ts`: round trip, wrong password, tampering, Unicode passwords), and the report aggregations. Most of the bugs that matter will be in these.
 - **Repository tests** run the real migrations and SQL against an in-memory SQLite database (Node's `node:sqlite`, wrapped to look like expo-sqlite in `src/test-utils/test-db.ts`). The backup tests export a populated database, restore it into a fresh one and check every row matches, and check that a failed restore changes nothing.
 - **Manual checklist** before each release: add, edit and delete an expense; switch months; close and reopen a month (and try editing while closed); on a fresh install check the welcome screen appears once and *Read the full privacy notice* opens About & privacy; turn the app lock on, leave the app for 3+ minutes and come back (and cancel the prompt once); add a category, rename one, reorder them and hide one that has expenses (check old expenses and the Summary still show it); send both dev test reminders and tap them (month-end → Review, daily → Add expense); add an expense today and check today's daily reminder is cancelled; save a backup, clear the app's storage, restore it and check the totals; undo a restore; open the CSV in a spreadsheet; export a month to Excel and PDF and check the totals match the Summary.
 

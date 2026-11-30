@@ -8,7 +8,7 @@
  */
 
 export const PRIVACY_NOTICE_VERSION = 1;
-export const LAST_UPDATED = '29 November 2026';
+export const LAST_UPDATED = '30 November 2026';
 export const PRIVACY_POLICY_URL = 'https://dammydev2.github.io/expenses-app/privacy/';
 export const DEVELOPER_NAME = 'Damilola Yakubu';
 export const CONTACT_EMAIL = 'damilolayakubu234@gmail.com';
@@ -30,7 +30,7 @@ export const WELCOME_POINTS = [
   {
     icon: 'backup-restore',
     title: 'Backups are up to you',
-    text: 'Use Backup & export to save a file to your Google Drive, email or files. Keep that file private: it isn’t encrypted.',
+    text: 'Use Backup & export to save a file to your Google Drive, email or files. Protect it with a password, or keep the file private.',
   },
 ] as const;
 
@@ -57,14 +57,15 @@ export const PRIVACY_SECTIONS: NoticeSection[] = [
     title: 'Backups are your responsibility',
     paragraphs: [
       'Backup & export (in Settings) creates a backup file of all your data. You choose where it goes, for example your Google Drive, an email to yourself or your phone’s files. You can restore it later on this phone or a new one.',
-      'Once you save or share a backup, that copy is under your control and the terms and privacy policy of the service you saved it to apply. The file is not encrypted or password-protected: anyone who gets it can read your expenses, so keep it somewhere private.',
+      'Once you save or share a backup, that copy is under your control and the terms and privacy policy of the service you saved it to apply.',
+      'You can protect a backup with a password. The file is then encrypted (AES-256) and can only be opened with that password, on any phone. The password is not stored anywhere: if you forget it, the backup can never be opened, and nobody, including the developer, can reset or recover it. A backup saved without a password is not encrypted: anyone who gets it can read your expenses, so keep it somewhere private.',
       'Restoring a backup replaces all data currently in the app.',
     ],
   },
   {
     title: 'Exports',
     paragraphs: [
-      'CSV, Excel and PDF exports work the same way as backups: the app creates the file and you decide where it goes. Treat exported files as private.',
+      'CSV, Excel and PDF exports work the same way as backups: the app creates the file and you decide where it goes. Exports are never encrypted, so they can be opened in other apps. Treat them as private.',
     ],
   },
   {

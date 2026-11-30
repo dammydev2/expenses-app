@@ -2,9 +2,19 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { type ComponentProps, useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackupPasswordDialog } from '@/components/backup-password-dialog';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { countActiveExpenses, getLastBackupAt } from '@/db/repos/backup';
@@ -13,18 +23,21 @@ import { BackupError, type BackupSummary } from '@/services/backup-format';
 import {
   discardUndoableRestore,
   getUndoableRestore,
+  openProtectedBackup,
   pickBackupFile,
   restoreBackup,
   shareBackup,
   shareExpensesCsv,
   undoLastRestore,
   type PickedBackup,
+  type ProtectedBackup,
 } from '@/services/backup';
 import { formatLongDate, toISODate } from '@/utils/dates';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Action = 'backup' | 'csv' | 'restore' | 'undo';
 type Status = { kind: 'ok' | 'error'; text: string } | null;
+type Dialog = { mode: 'create' } | { mode: 'enter'; picked: ProtectedBackup } | null;
 
 const formatTimestamp = (ts: string) => formatLongDate(toISODate(new Date(ts)));
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -58,6 +71,8 @@ function Backup() {
   } | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [status, setStatus] = useState<Status>(null);
+  const [protect, setProtect] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
 
   const load = useCallback(async () => {
     const [expenseCount, lastBackupAt, undoable] = await Promise.all([
@@ -88,11 +103,15 @@ function Backup() {
     }
   }
 
-  const backup = () =>
+  const saveBackup = (password?: string) =>
     run('backup', async () => {
-      const summary = await shareBackup(db);
-      return `Backup ready: ${describeBackup(summary)}. Check that you saved it somewhere off this phone.`;
+      const summary = await shareBackup(db, { password });
+      return password
+        ? `Password-protected backup ready: ${describeBackup(summary)}. Check that you saved it somewhere off this phone, and keep the password safe: without it the backup can't be opened.`
+        : `Backup ready: ${describeBackup(summary)}. Check that you saved it somewhere off this phone.`;
     });
+
+  const backup = () => (protect ? setDialog({ mode: 'create' }) : saveBackup());
 
   const exportCsv = () =>
     run('csv', async () => `Exported ${plural(await shareExpensesCsv(db), 'expense')}.`);
@@ -100,7 +119,8 @@ function Backup() {
   const chooseRestore = () =>
     run('restore', async () => {
       const picked = await pickBackupFile();
-      if (picked) confirmRestore(picked);
+      if (picked && 'protectedText' in picked) setDialog({ mode: 'enter', picked });
+      else if (picked) confirmRestore(picked);
       return null;
     });
 
@@ -173,6 +193,24 @@ function Backup() {
               : "You haven't made a backup yet. It includes expenses, categories and closed months."
           }
         />
+        <View style={styles.switchRow}>
+          <View style={styles.flex}>
+            <ThemedText type="small">Protect with a password</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {protect
+                ? "You'll need the password to restore it. If it's forgotten, the backup is lost."
+                : 'Without a password, anyone who gets the file can read your expenses.'}
+            </ThemedText>
+          </View>
+          <Switch
+            accessibilityLabel="Protect with a password"
+            value={protect}
+            disabled={busy !== null}
+            onValueChange={setProtect}
+            trackColor={{ true: theme.tint, false: theme.border }}
+            thumbColor={Platform.OS === 'android' ? theme.background : undefined}
+          />
+        </View>
         <Button
           label="Save backup"
           icon="content-save-outline"
@@ -201,7 +239,7 @@ function Backup() {
         <CardHeader
           icon="database-import-outline"
           title="Restore from a backup"
-          detail="Choose a backup file (.json). You'll see what's in it before anything changes."
+          detail="Choose a backup file (.json). If it's password-protected you'll be asked for the password. You'll see what's in it before anything changes."
         />
         <Button
           label="Choose backup file"
@@ -220,6 +258,38 @@ function Backup() {
           style={{ color: status.kind === 'error' ? theme.danger : theme.text }}>
           {status.text}
         </ThemedText>
+      ) : null}
+
+      {dialog?.mode === 'create' ? (
+        <BackupPasswordDialog
+          mode="create"
+          onCancel={() => setDialog(null)}
+          onSubmit={async (password) => {
+            setDialog(null);
+            saveBackup(password);
+            return null;
+          }}
+        />
+      ) : null}
+      {dialog?.mode === 'enter' ? (
+        <BackupPasswordDialog
+          mode="enter"
+          fileName={dialog.picked.fileName}
+          onCancel={() => setDialog(null)}
+          onSubmit={async (password) => {
+            try {
+              const opened = await openProtectedBackup(dialog.picked, password);
+              setDialog(null);
+              confirmRestore(opened);
+              return null;
+            } catch (e) {
+              if (e instanceof BackupError) return e.message;
+              setDialog(null);
+              setStatus({ kind: 'error', text: errorText(e) });
+              return null;
+            }
+          }}
+        />
       ) : null}
     </ScrollView>
   );
@@ -323,6 +393,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: Spacing.two,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
   },
   button: {
     flex: 1,
