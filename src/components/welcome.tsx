@@ -1,10 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PrivacyNotice } from '@/components/privacy-notice';
 import { ThemedText } from '@/components/themed-text';
 import { PRIVACY_NOTICE_VERSION, WELCOME_POINTS } from '@/constants/privacy-notice';
 import { Spacing } from '@/constants/theme';
@@ -35,12 +35,13 @@ export function WelcomeGate({ children }: { children: ReactNode }) {
       });
   }, [db]);
 
-  async function dismiss(then?: () => void) {
+  // Only "Got it" records the welcome as seen: closing the app (or reading the full
+  // notice) without tapping it shows the welcome again on the next launch.
+  async function dismiss() {
     setShow(false);
     await setSettings(db, { [WELCOME_SEEN_KEY]: String(PRIVACY_NOTICE_VERSION) }).catch((e) =>
       console.warn('Could not save welcome state', e),
     );
-    then?.();
   }
 
   return (
@@ -52,24 +53,22 @@ export function WelcomeGate({ children }: { children: ReactNode }) {
         {children}
       </View>
       {show === null ? <BlankCover /> : null}
-      {show ? (
-        <Welcome
-          onDone={() => dismiss()}
-          onReadMore={() => dismiss(() => router.push('/about'))}
-        />
-      ) : null}
+      {show ? <Welcome onDone={dismiss} /> : null}
     </View>
   );
 }
 
 function BlankCover() {
   const theme = useTheme();
-  return <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.background }]} />;
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.background }]} />
+  );
 }
 
-function Welcome({ onDone, onReadMore }: { onDone: () => void; onReadMore: () => void }) {
+function Welcome({ onDone }: { onDone: () => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [showFullNotice, setShowFullNotice] = useState(false);
 
   return (
     <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: theme.background }]}>
@@ -101,6 +100,11 @@ function Welcome({ onDone, onReadMore }: { onDone: () => void; onReadMore: () =>
             </View>
           </View>
         ))}
+        {showFullNotice ? (
+          <View style={[styles.fullNotice, { borderTopColor: theme.border }]}>
+            <PrivacyNotice />
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
@@ -115,9 +119,13 @@ function Welcome({ onDone, onReadMore }: { onDone: () => void; onReadMore: () =>
             Got it
           </ThemedText>
         </Pressable>
-        <Pressable accessibilityRole="link" onPress={onReadMore} style={styles.readMore}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showFullNotice }}
+          onPress={() => setShowFullNotice((shown) => !shown)}
+          style={styles.readMore}>
           <ThemedText type="smallBold" style={{ color: theme.tint }}>
-            Read the full privacy notice
+            {showFullNotice ? 'Hide the full privacy notice' : 'Read the full privacy notice'}
           </ThemedText>
         </Pressable>
       </View>
@@ -171,6 +179,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Spacing.two,
+  },
+  fullNotice: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.four,
   },
   readMore: {
     alignItems: 'center',

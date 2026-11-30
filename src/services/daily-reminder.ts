@@ -18,6 +18,28 @@ export const DAYS_AHEAD = 14;
 
 const ID_PREFIX = 'daily-reminder-';
 
+/** Set once the "Turn on reminders?" prompt has been shown, so it's never shown again. */
+export const NOTIFICATIONS_OFFERED_KEY = 'notifications_offered';
+/** Before the app-lock offer (5), so the two prompts never come on the same save. */
+export const OFFER_NOTIFICATIONS_AFTER_EXPENSES = 3;
+
+/**
+ * Whether to show the one-time "Turn on reminders?" prompt after saving an expense:
+ * only when the user said no to (or dismissed) the system prompt and there's a habit
+ * worth reminding them about. An undecided permission gets the system prompt instead.
+ */
+export function shouldOfferNotifications({
+  status,
+  offered,
+  expenseCount,
+}: {
+  status: 'granted' | 'denied' | 'undetermined';
+  offered: boolean;
+  expenseCount: number;
+}): boolean {
+  return status === 'denied' && !offered && expenseCount >= OFFER_NOTIFICATIONS_AFTER_EXPENSES;
+}
+
 /** Opens the add-expense screen (its date defaults to today). */
 export const DAILY_REMINDER_URL = '/expense/new';
 

@@ -6,6 +6,7 @@
  * - It is rescheduled whenever the home screen gains focus, so the amount in the
  *   message stays up to date with the month's spending.
  * - Closing a month cancels its pending reminder.
+ * - High-importance Android channel, so it pops up on screen like the daily reminder.
  *
  * Daily "log today's spending" reminder (planning in daily-reminder.ts):
  * - One notification per day for the next 14 days at the chosen time (22:00 by default),
@@ -15,21 +16,27 @@
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
+import { countActiveExpenses } from '@/db/repos/backup';
 import { hasExpenseOn } from '@/db/repos/expenses';
 import { getMonthClosure, monthTotalCents } from '@/db/repos/months';
-import { getSettings } from '@/db/repos/settings';
+import { getSettings, setSettings } from '@/db/repos/settings';
 import {
   DAILY_REMINDER_URL,
+  formatReminderTime,
   isDailyReminderId,
+  NOTIFICATIONS_OFFERED_KEY,
   planDailyReminders,
   readDailyReminderSettings,
+  shouldOfferNotifications,
 } from '@/services/daily-reminder';
 import { buildMonthReminder, reminderId } from '@/services/month-reminder';
 import { currentMonth, todayISO, type YearMonth } from '@/utils/dates';
 
-const CHANNEL_ID = 'monthly-review';
+const CHANNEL_ID = 'month-review';
+/** The old default-importance channel; deleted at startup (importance can't be changed). */
+const OLD_CHANNEL_ID = 'monthly-review';
 const DAILY_CHANNEL_ID = 'daily-reminder';
 
 let configured = false;
@@ -49,14 +56,15 @@ export async function configureNotifications(): Promise<void> {
   });
 
   if (Platform.OS === 'android') {
-    // Must exist before the Android 13+ permission prompt can appear.
+    // Channels must exist before the Android 13+ permission prompt can appear.
+    // HIGH importance = heads-up pop-up. Android fixes a channel's importance when it is
+    // created, so changing it later needs a new channel id (and deleting the old one).
+    await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID);
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Monthly review',
       description: 'A reminder on the 1st to review and close last month',
-      importance: AndroidImportance.DEFAULT,
+      importance: AndroidImportance.HIGH,
     });
-    // HIGH importance = heads-up pop-up. Android fixes a channel's importance when it is
-    // created, so changing this later needs a new channel id.
     await Notifications.setNotificationChannelAsync(DAILY_CHANNEL_ID, {
       name: 'Daily reminder',
       description: "A reminder in the evening if you haven't logged any expenses that day",
@@ -79,6 +87,59 @@ export async function requestNotificationPermissionIfUndecided(): Promise<boolea
   if (current.status !== 'undetermined' || !current.canAskAgain) return false;
   await configureNotifications();
   return (await Notifications.requestPermissionsAsync()).granted;
+}
+
+/**
+ * After an expense is saved: the moment to sort out notifications.
+ * - Never asked: shows the system prompt (the first save).
+ * - Refused: once, after a few expenses, explains what the reminders are for and offers to
+ *   turn them on (the system prompt again if allowed, otherwise the phone's app settings).
+ * Returns whether a prompt was shown, so the caller doesn't stack another one on top.
+ */
+export async function nudgeNotificationsAfterSave(db: SQLiteDatabase): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const permission = await Notifications.getPermissionsAsync();
+  if (permission.granted) return false;
+
+  if (permission.status === 'undetermined' && permission.canAskAgain) {
+    if (await requestNotificationPermissionIfUndecided()) await refreshReminders(db);
+    return true;
+  }
+
+  const settings = await getSettings(db);
+  const offer = shouldOfferNotifications({
+    status: permission.status === 'undetermined' ? 'denied' : permission.status,
+    offered: settings[NOTIFICATIONS_OFFERED_KEY] === '1',
+    expenseCount: await countActiveExpenses(db),
+  });
+  if (!offer) return false;
+  await setSettings(db, { [NOTIFICATIONS_OFFERED_KEY]: '1' });
+
+  const daily = readDailyReminderSettings(settings);
+  const what = daily.enabled
+    ? `a reminder at ${formatReminderTime(daily.time)} on days you haven't added anything, and one on the 1st to review last month`
+    : 'a reminder on the 1st to review last month';
+  Alert.alert(
+    'Turn on reminders?',
+    `Notifications are off, so you won't get ${what}. You can change this any time in Settings.`,
+    [
+      { text: 'Not now', style: 'cancel' },
+      {
+        text: 'Turn on',
+        onPress: async () => {
+          await configureNotifications();
+          if (permission.canAskAgain) {
+            if ((await Notifications.requestPermissionsAsync()).granted) await refreshReminders(db);
+          } else {
+            // Android/iOS won't show the prompt again: only the phone's settings can allow it.
+            // Home refreshes the reminders when the user comes back.
+            await Linking.openSettings();
+          }
+        },
+      },
+    ],
+  );
+  return true;
 }
 
 /** (Re)schedule the reminder for the current month with an up-to-date total. */

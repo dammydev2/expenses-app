@@ -213,7 +213,8 @@ Fallback: if last month has spending and no month_closures row,
 
 - **Local notifications only**, through `expo-notifications`. This works in Expo Go; push notifications don't, but the app doesn't need them.
 - **One reminder per month** (`month-end-review-YYYY-MM`), so rescheduling November's reminder never cancels October's if October's is still pending.
-- **Permission** is requested once, right after the first expense is saved, never on first launch. Android 13+ needs the notification channel (`monthly-review`) created first; `configureNotifications()` does that at startup.
+- **Permission** is requested once, right after the first expense is saved, never on first launch. Android 13+ needs the notification channels (`month-review`, `daily-reminder`, both high importance so they pop up) created first; `configureNotifications()` does that at startup.
+- **If notifications were refused**, after the 3rd expense a one-time *Turn on reminders?* prompt explains what they're for. *Turn on* shows the system prompt again if the phone allows it, otherwise it opens the app's page in the phone's settings. The app-lock offer (after 5 expenses) never appears on the same save (`nudgeNotificationsAfterSave`).
 - **Locking is enforced in the expenses repository** (`assertMonthOpen`), not just hidden in the UI. Adding, editing, moving an expense into or out of a closed month, deleting and undoing a delete all throw `MonthLockedError`. The UI also hides the + button for closed months and shows expenses read-only with a "Reopen" link.
 - A month can only be closed after it ends.
 - Notification taps only navigate to `/review/YYYY-MM` URLs (`parseReviewUrl`); any other URL in notification data is ignored.

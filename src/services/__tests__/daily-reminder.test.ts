@@ -6,6 +6,7 @@ import {
   planDailyReminders,
   readDailyReminderSettings,
   serializeReminderTime,
+  shouldOfferNotifications,
   type DailyReminderSettings,
 } from '@/services/daily-reminder';
 
@@ -83,5 +84,20 @@ describe('planDailyReminders', () => {
   it('only recognises its own notification ids', () => {
     expect(isDailyReminderId(dailyReminderId('2026-11-29'))).toBe(true);
     expect(isDailyReminderId('month-end-review-2026-11')).toBe(false);
+  });
+});
+
+describe('shouldOfferNotifications', () => {
+  const base = { status: 'denied' as const, offered: false, expenseCount: 3 };
+
+  it('offers once notifications were refused and a few expenses exist', () => {
+    expect(shouldOfferNotifications(base)).toBe(true);
+  });
+
+  it('does not offer when allowed, still undecided, already offered or too early', () => {
+    expect(shouldOfferNotifications({ ...base, status: 'granted' })).toBe(false);
+    expect(shouldOfferNotifications({ ...base, status: 'undetermined' })).toBe(false);
+    expect(shouldOfferNotifications({ ...base, offered: true })).toBe(false);
+    expect(shouldOfferNotifications({ ...base, expenseCount: 2 })).toBe(false);
   });
 });
